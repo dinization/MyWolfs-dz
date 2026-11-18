@@ -48,9 +48,13 @@ public class DatabaseManager {
                 "world TEXT," +
                 "chunk_x INTEGER," +
                 "chunk_z INTEGER," +
-                "upgrade_item TEXT" +
+                "upgrade_item TEXT," +
+                "variant TEXT," +
+                "stat_health_mult REAL," +
+                "stat_damage_mult REAL," +
+                "stat_speed_mult REAL," +
+                "stat_armor_flat REAL" +
                 ");";
-
         // SQL statement to create the foxes table
         String foxesTable = "CREATE TABLE IF NOT EXISTS foxes (" +
                 "uuid TEXT PRIMARY KEY," +

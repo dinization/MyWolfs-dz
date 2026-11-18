@@ -35,22 +35,21 @@ public final class MyWolfs extends JavaPlugin {
     public void onEnable() {
         instance = this;
 
-        // Run data migrations.
-        // This handles creating the default config, wolves.yml, and foxes.yml if they are missing,
-        // and also updates them to the new version format if needed.
+        // 1. Setup Database Connection FIRST
+        DatabaseManager.setup();
+
+        // 2. Run data migrations (Config file only now)
         DataMigrationManager.runAllMigrations(this);
 
-        // SQL managment
-        FoxDataManager.setup();
-        // Setup the data managers (loads files into memory)
+        // 3. Setup Data Managers (Triggers YAML to SQL migration)
         WolfDataManager.setup();
         FoxDataManager.setup();
+
         // Start the Mode Task (Aggressive Mode check)
         WolfModeManager.startTask(this);
+
         // Periodic cleanup of stale post-duel aggro locks
         DuelManager.startAggroLockCleanupTask();
-
-
 
         UpdateChecker updateChecker = new UpdateChecker(this, "mywolfs");
 
@@ -88,21 +87,15 @@ public final class MyWolfs extends JavaPlugin {
         // Command Reg
         this.getCommand("wolfs").setExecutor(new WolfsCommand());
 
-        // --- AUTOSAVE SCHEDULER ---
-        int intervalMinutes = getConfig().getInt("settings.autosave_interval_minutes", 5);
-        long ticks = intervalMinutes * 60L * 20L; // Convert minutes to ticks (20 ticks = 1 second)
+        // --- SCOREBOARD CACHE UPDATER ---
+        // SQLite saves data instantly, so we only need to update the scoreboard cache periodically.
+        int intervalMinutes = getConfig().getInt("settings.scoreboard_update_interval_minutes", 5);
+        long ticks = intervalMinutes * 60L * 20L;
 
-        // Run on the main thread to safely read entities,
-        // but the actual file saving is handled asynchronously inside the manager.
         ScoreboardManager.updateCache();
         Bukkit.getScheduler().runTaskTimer(this, () -> {
-            WolfDataManager.saveAllWolvesSync();
-            FoxDataManager.saveAllFoxesSync();
-
             ScoreboardManager.updateCache();
         }, ticks, ticks);
-
-        getLogger().info("Autosave scheduled every " + intervalMinutes + " minutes.");
 
         // Starts companion buffs tasks
         CompanionBuffManager.startAllTasks(this);
@@ -114,14 +107,8 @@ public final class MyWolfs extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        // Save all wolves synchronously before the server shuts down
-        WolfDataManager.saveAllWolvesOnShutdown();
-        FoxDataManager.saveAllFoxesSync();
-        FoxDataManager.saveFile();
-
         // Close the database connection
         DatabaseManager.close();
-
         getLogger().info("MyWolfs disabled.");
     }
 

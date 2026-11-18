@@ -96,4 +96,47 @@ public class WolfStatsManager {
             attrArmor.setBaseValue(finalArmor);
         }
     }
+
+    public static double[] calculateStatsFromDB(java.util.Map<String, Object> data) {
+        MyWolfs plugin = MyWolfs.getInstance();
+
+        int level = (int) data.get("level");
+        String rankHealth = (String) data.get("rank_health");
+        String rankDamage = (String) data.get("rank_damage");
+        String rankSpeed = (String) data.get("rank_speed");
+        String rankArmor = (String) data.get("rank_armor");
+        String variantKey = (String) data.get("variant");
+
+        double rngHealth = (double) data.getOrDefault("stat_health_mult", 1.0);
+        double rngDamage = (double) data.getOrDefault("stat_damage_mult", 1.0);
+        double rngSpeed = (double) data.getOrDefault("stat_speed_mult", 1.0);
+        double rngArmor = (double) data.getOrDefault("stat_armor_flat", 0.0);
+
+        double flatHealth = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".health_flat", 0.0);
+        double flatDamage = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".damage_flat", 0.0);
+        double flatSpeed = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".speed_flat", 0.0);
+        double flatArmor = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".armor_flat", 0.0);
+
+        double scaleHealth = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".health_level_scale", 1.0);
+        double scaleDamage = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".damage_level_scale", 1.0);
+        double scaleSpeed = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".speed_level_scale", 1.0);
+        double scaleArmor = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".armor_level_scale", 1.0);
+
+        double baseHealthGain = plugin.getConfig().getDouble("stats.health_per_level", 0.5);
+        double baseDamageGain = plugin.getConfig().getDouble("stats.damage_per_level", 0.1);
+        double baseSpeedGain = plugin.getConfig().getDouble("stats.speed_per_level", 0.01);
+        double baseArmorGain = plugin.getConfig().getDouble("stats.armor_per_level", 0.4);
+
+        double levelHealthBonus = (level > 0) ? (level - 1) * (baseHealthGain * getMultiplier(rankHealth) * scaleHealth) : 0;
+        double levelDamageBonus = (level > 0) ? (level - 1) * (baseDamageGain * getMultiplier(rankDamage) * scaleDamage) : 0;
+        double levelSpeedBonus = (level > 0) ? (level - 1) * (baseSpeedGain * getMultiplier(rankSpeed) * scaleSpeed) : 0;
+        double levelArmorBonus = (level > 0) ? (level - 1) * (baseArmorGain * getMultiplier(rankArmor) * scaleArmor) : 0;
+
+        double maxHp = (20.0 * rngHealth) + flatHealth + levelHealthBonus;
+        double dmg = (4.0 * rngDamage) + flatDamage + levelDamageBonus;
+        double spd = ((0.3 * rngSpeed) + flatSpeed + levelSpeedBonus) * 100; // *100 for the display
+        double arm = rngArmor + flatArmor + levelArmorBonus;
+
+        return new double[]{maxHp, dmg, spd, arm};
+    }
 }

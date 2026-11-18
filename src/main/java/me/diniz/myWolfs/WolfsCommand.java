@@ -7,17 +7,16 @@ import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Fox;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
-import io.papermc.paper.entity.Leashable;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -27,7 +26,8 @@ public class WolfsCommand implements CommandExecutor {
     private final HashMap<UUID, WolfDeletionRequest> pendingDeletions = new HashMap<>();
     private final HashMap<UUID, Long> foxCallCooldowns = new HashMap<>();
     private final HashMap<UUID, DuelChallenge> pendingDuels = new HashMap<>();
-    //region DUELCHALLENGE
+
+    //region DUELCHALLENGE & DELETION
     private static class DuelChallenge {
         UUID challenger;
         long timestamp;
@@ -36,7 +36,6 @@ public class WolfsCommand implements CommandExecutor {
             this.timestamp = timestamp;
         }
     }
-    //endregion
 
     private static class WolfDeletionRequest {
         UUID wolfUUID;
@@ -46,6 +45,7 @@ public class WolfsCommand implements CommandExecutor {
             this.timestamp = timestamp;
         }
     }
+    //endregion
 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
@@ -59,7 +59,8 @@ public class WolfsCommand implements CommandExecutor {
             if (args.length >= 2) {
                 try {
                     page = Integer.parseInt(args[1]);
-                } catch (NumberFormatException ignored) {}
+                } catch (NumberFormatException ignored) {
+                }
             }
 
             if (page == 1) {
@@ -68,16 +69,14 @@ public class WolfsCommand implements CommandExecutor {
                 MyWolfs.getInstance().sendConfigMessage(player, "help_guide_1_text");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_guide_1_text2");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_page_next");
-            }
-            else if (page == 2) {
+            } else if (page == 2) {
                 MyWolfs.getInstance().sendConfigMessage(player, "help_header_2");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_guide_2_title");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_guide_2_text");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_guide_2_text2");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_guide_2_text3");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_page_next_2");
-            }
-            else if (page == 3) {
+            } else if (page == 3) {
                 MyWolfs.getInstance().sendConfigMessage(player, "help_header_3");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_stats");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_list");
@@ -92,8 +91,7 @@ public class WolfsCommand implements CommandExecutor {
                 MyWolfs.getInstance().sendConfigMessage(player, "help_scoreboard");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_footer");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_page_next_3");
-            }
-            else if (page == 4) {
+            } else if (page == 4) {
                 MyWolfs.getInstance().sendConfigMessage(player, "help_header_4");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_duel_title");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_duel_text");
@@ -107,8 +105,7 @@ public class WolfsCommand implements CommandExecutor {
                     MyWolfs.getInstance().sendConfigMessage(player, "help_admin_forcerm");
                     MyWolfs.getInstance().sendConfigMessage(player, "help_admin_spawn");
                 }
-            }
-            else {
+            } else {
                 player.sendMessage("§cInvalid page. Available pages: 1, 2, 3, 4.");
                 return true;
             }
@@ -120,12 +117,10 @@ public class WolfsCommand implements CommandExecutor {
 
         //region SCOREBOARD COMMAND
         if (subCommand.equals("scoreboard")) {
-            // Prevent overriding the duel glow scoreboard
             if (DuelManager.isInDuel(player)) {
                 MyWolfs.getInstance().sendConfigMessage(player, "duel_command_blocked");
                 return true;
             }
-
             ScoreboardManager.showScoreboard(player);
             return true;
         }
@@ -139,20 +134,7 @@ public class WolfsCommand implements CommandExecutor {
             }
 
             String targetName = args[1];
-            FileConfiguration db = WolfDataManager.getConfig();
-
-            String wolfUUIDString = null;
-            String wolfPath = null;
-            for (String key : db.getConfigurationSection("wolves").getKeys(false)) {
-                String path = "wolves." + key;
-                if (targetName.equalsIgnoreCase(db.getString(path + ".name"))) {
-                    if (db.getString(path + ".owner").equals(player.getUniqueId().toString())) {
-                        wolfUUIDString = key;
-                        wolfPath = path;
-                        break;
-                    }
-                }
-            }
+            String wolfUUIDString = WolfDataManager.getWolfUUIDByOwnerAndName(player, targetName);
 
             if (wolfUUIDString == null) {
                 MyWolfs.getInstance().sendConfigMessage(player, "wolf_not_found");
@@ -176,9 +158,13 @@ public class WolfsCommand implements CommandExecutor {
             if (wolf != null && wolf.isValid()) {
                 performTeleport(player, wolf, targetName, currentTime);
             } else {
-                String worldName = db.getString(wolfPath + ".world");
-                int chunkX = db.getInt(wolfPath + ".chunk_x");
-                int chunkZ = db.getInt(wolfPath + ".chunk_z");
+                var dbData = WolfDataManager.getWolfDataFromDB(wolfUUIDString);
+                if (dbData == null) {
+                    MyWolfs.getInstance().sendConfigMessage(player, "call_not_found");
+                    return true;
+                }
+
+                String worldName = (String) dbData.get("world");
                 World world = Bukkit.getWorld(worldName);
 
                 if (world == null) {
@@ -188,7 +174,9 @@ public class WolfsCommand implements CommandExecutor {
 
                 MyWolfs.getInstance().sendConfigMessage(player, "loading_wolf");
 
-                final String finalWolfPath = wolfPath;
+                int chunkX = (int) dbData.get("chunk_x");
+                int chunkZ = (int) dbData.get("chunk_z");
+
                 CompletableFuture<Chunk> futureChunk = world.getChunkAtAsyncUrgently(chunkX, chunkZ);
                 futureChunk.thenAccept(chunk -> {
                     Bukkit.getScheduler().runTask(MyWolfs.getInstance(), () -> {
@@ -199,8 +187,7 @@ public class WolfsCommand implements CommandExecutor {
                             performTeleport(player, loadedWolf, targetName, currentTime);
                         } else {
                             MyWolfs.getInstance().sendConfigMessage(player, "call_not_found");
-                            db.set(finalWolfPath, null);
-                            WolfDataManager.saveFile();
+                            WolfDataManager.deleteWolfById(wolfUUID);
                         }
                     });
                 });
@@ -216,7 +203,6 @@ public class WolfsCommand implements CommandExecutor {
                 return true;
             }
 
-            // Check Fox Cooldown
             int cooldownSeconds = MyWolfs.getInstance().getConfig().getInt("settings.fox_call_cooldown_seconds", 30);
             long currentTime = System.currentTimeMillis();
             long lastUse = foxCallCooldowns.getOrDefault(player.getUniqueId(), 0L);
@@ -229,27 +215,9 @@ public class WolfsCommand implements CommandExecutor {
             }
 
             String targetName = args[1];
-            String playerUUID = player.getUniqueId().toString();
-            var db = FoxDataManager.getConfig();
+            String foxUUIDStr = FoxDataManager.getFoxUUIDByOwnerAndName(player, targetName);
 
-            if (db.getConfigurationSection("foxes") == null) {
-                MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
-                return true;
-            }
-
-            String foxPath = null;
-            String foxUUIDStr = null;
-
-            for (String key : db.getConfigurationSection("foxes").getKeys(false)) {
-                String path = "foxes." + key;
-                if (playerUUID.equals(db.getString(path + ".owner")) && targetName.equalsIgnoreCase(db.getString(path + ".name"))) {
-                    foxPath = path;
-                    foxUUIDStr = key;
-                    break;
-                }
-            }
-
-            if (foxPath == null) {
+            if (foxUUIDStr == null) {
                 MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
                 return true;
             }
@@ -258,7 +226,6 @@ public class WolfsCommand implements CommandExecutor {
             Fox fox = (Fox) Bukkit.getEntity(foxUUID);
 
             if (fox != null && fox.isValid()) {
-                // Fox is loaded
                 DuelManager.resetPetState(fox);
                 fox.teleport(player.getLocation());
                 if (fox instanceof io.papermc.paper.entity.Leashable leashableFox) {
@@ -267,10 +234,13 @@ public class WolfsCommand implements CommandExecutor {
                 MyWolfs.getInstance().sendConfigMessage(player, "fox_call_success", "%name%", targetName);
                 foxCallCooldowns.put(player.getUniqueId(), currentTime);
             } else {
-                // Fox is unloaded, load chunk asynchronously
-                String worldName = db.getString(foxPath + ".world");
-                int chunkX = db.getInt(foxPath + ".chunk_x");
-                int chunkZ = db.getInt(foxPath + ".chunk_z");
+                var dbData = FoxDataManager.getFoxDataFromDB(foxUUIDStr);
+                if (dbData == null) {
+                    MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
+                    return true;
+                }
+
+                String worldName = (String) dbData.get("world");
                 World world = Bukkit.getWorld(worldName);
 
                 if (world == null) {
@@ -280,26 +250,26 @@ public class WolfsCommand implements CommandExecutor {
 
                 MyWolfs.getInstance().sendConfigMessage(player, "loading_fox");
 
-                final String finalFoxPath = foxPath;
+                int chunkX = (int) dbData.get("chunk_x");
+                int chunkZ = (int) dbData.get("chunk_z");
+
                 CompletableFuture<Chunk> futureChunk = world.getChunkAtAsyncUrgently(chunkX, chunkZ);
                 futureChunk.thenAccept(chunk -> {
                     Bukkit.getScheduler().runTask(MyWolfs.getInstance(), () -> {
                         Fox loadedFox = (Fox) Bukkit.getEntity(foxUUID);
                         chunk.removePluginChunkTicket(MyWolfs.getInstance());
 
-                        if (loadedFox != null) {
-                            DuelManager.resetPetState(fox);
+                        if (loadedFox != null && loadedFox.isValid()) {
+                            DuelManager.resetPetState(loadedFox);
                             loadedFox.teleport(player.getLocation());
-                            if (fox instanceof io.papermc.paper.entity.Leashable leashableFox) {
+                            if (loadedFox instanceof io.papermc.paper.entity.Leashable leashableFox) {
                                 leashableFox.setLeashHolder(player);
                             }
                             MyWolfs.getInstance().sendConfigMessage(player, "fox_call_success", "%name%", targetName);
                             foxCallCooldowns.put(player.getUniqueId(), currentTime);
                         } else {
                             MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
-                            // Clean up DB if the fox is truly gone
-                            db.set(finalFoxPath, null);
-                            FoxDataManager.saveFile();
+                            FoxDataManager.deleteFoxById(foxUUID);
                         }
                     });
                 });
@@ -317,55 +287,33 @@ public class WolfsCommand implements CommandExecutor {
 
             String oldName = args[1];
             String newName = args[2];
+
+            Fox targetFox = null;
             String playerUUID = player.getUniqueId().toString();
-            var db = FoxDataManager.getConfig();
 
-            if (db.getConfigurationSection("foxes") == null) {
-                MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
-                return true;
-            }
+            for (Fox fox : player.getWorld().getEntitiesByClass(Fox.class)) {
+                String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
+                String foxName = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING);
 
-            String foxPath = null;
-            String foxUUIDStr = null;
-
-            for (String key : db.getConfigurationSection("foxes").getKeys(false)) {
-                String path = "foxes." + key;
-                if (playerUUID.equals(db.getString(path + ".owner")) && oldName.equalsIgnoreCase(db.getString(path + ".name"))) {
-                    foxPath = path;
-                    foxUUIDStr = key;
+                if (playerUUID.equals(ownerUUID) && oldName.equalsIgnoreCase(foxName)) {
+                    targetFox = fox;
                     break;
                 }
             }
 
-            if (foxPath == null) {
+            if (targetFox == null) {
                 MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
                 return true;
             }
 
-            for (String key : db.getConfigurationSection("foxes").getKeys(false)) {
-                String path = "foxes." + key;
-                if (playerUUID.equals(db.getString(path + ".owner")) && newName.equalsIgnoreCase(db.getString(path + ".name"))) {
-                    MyWolfs.getInstance().sendConfigMessage(player, "fox_name_in_use", "%name%", newName);
-                    return true;
-                }
+            if (FoxDataManager.isNameTakenInDB(player, newName)) {
+                MyWolfs.getInstance().sendConfigMessage(player, "fox_name_in_use", "%name%", newName);
+                return true;
             }
 
-            // 1. Update the database
-            db.set(foxPath + ".name", newName);
-            FoxDataManager.saveFile();
-
-            // 2. Update the PDC and visual name if the fox is loaded
-            UUID foxUUID = UUID.fromString(foxUUIDStr);
-            Fox fox = (Fox) Bukkit.getEntity(foxUUID);
-
-            if (fox != null && fox.isValid()) {
-                // Update PDC
-                fox.getPersistentDataContainer().set(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING, newName);
-                // Update visual name
-                fox.customName(net.kyori.adventure.text.Component.text(newName));
-                // Sync PDC to database again
-                FoxDataManager.updateFox(fox);
-            }
+            targetFox.getPersistentDataContainer().set(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING, newName);
+            targetFox.customName(net.kyori.adventure.text.Component.text(newName));
+            FoxDataManager.saveFox(targetFox, player);
 
             MyWolfs.getInstance().sendConfigMessage(player, "fox_renamed", "%name%", newName);
             return true;
@@ -381,25 +329,67 @@ public class WolfsCommand implements CommandExecutor {
                 }
             }
 
-            List<String> foxPaths = FoxDataManager.getPlayerFoxes(player);
+            List<String> foxUUIDs = FoxDataManager.getPlayerFoxes(player);
 
-            if (foxPaths.isEmpty()) {
+            if (foxUUIDs.isEmpty()) {
                 MyWolfs.getInstance().sendConfigMessage(player, "fox_list_empty");
                 return true;
             }
 
-            MyWolfs.getInstance().sendConfigMessage(player, "fox_list_header", "%count%", String.valueOf(foxPaths.size()));
+            MyWolfs.getInstance().sendConfigMessage(player, "fox_list_header", "%count%", String.valueOf(foxUUIDs.size()));
 
-            for (String path : foxPaths) {
-                String name = FoxDataManager.getConfig().getString(path + ".name", "Unknown");
+            for (String uuid : foxUUIDs) {
+                var data = FoxDataManager.getFoxDataFromDB(uuid);
+                if (data == null) continue;
 
-                String worldName = FoxDataManager.getConfig().getString(path + ".world", "world");
+                String name = (String) data.get("name");
+                String worldName = (String) data.get("world");
+
                 if (worldName.equals("world")) worldName = "Overworld";
                 else if (worldName.equals("world_nether")) worldName = "Nether";
                 else if (worldName.equals("world_the_end")) worldName = "The End";
 
                 String formattedItem = MyWolfs.getInstance().getConfig().getString("messages.fox_list_item", "<yellow>%name% - %world%");
+                formattedItem = formattedItem.replace("%name%", name).replace("%world%", worldName);
+
+                player.sendMessage(MiniMessage.miniMessage().deserialize(formattedItem));
+            }
+            return true;
+        }
+        //endregion
+
+        //region LIST COMMAND
+        if (subCommand.equals("list")) {
+            for (Wolf wolf : player.getWorld().getEntitiesByClass(Wolf.class)) {
+                if (wolf.isTamed() && player.equals(wolf.getOwner())) {
+                    WolfDataManager.updateWolf(wolf);
+                }
+            }
+
+            List<String> wolfUUIDs = WolfDataManager.getPlayerWolves(player);
+
+            if (wolfUUIDs.isEmpty()) {
+                MyWolfs.getInstance().sendConfigMessage(player, "list_empty");
+                return true;
+            }
+
+            MyWolfs.getInstance().sendConfigMessage(player, "list_header", "%count%", String.valueOf(wolfUUIDs.size()));
+
+            for (String uuid : wolfUUIDs) {
+                var data = WolfDataManager.getWolfDataFromDB(uuid);
+                if (data == null) continue;
+
+                String name = (String) data.get("name");
+                int level = (int) data.get("level");
+                String worldName = (String) data.get("world");
+
+                if (worldName.equals("world")) worldName = "Overworld";
+                else if (worldName.equals("world_nether")) worldName = "Nether";
+                else if (worldName.equals("world_the_end")) worldName = "The End";
+
+                String formattedItem = MyWolfs.getInstance().getConfig().getString("messages.list_item", "<yellow>%name% (Lv.%level%) - %world%");
                 formattedItem = formattedItem.replace("%name%", name)
+                        .replace("%level%", String.valueOf(level))
                         .replace("%world%", worldName);
 
                 player.sendMessage(MiniMessage.miniMessage().deserialize(formattedItem));
@@ -409,18 +399,15 @@ public class WolfsCommand implements CommandExecutor {
         //endregion
 
         //region ADMIN COMMANDS
-        // Admin commands are now directly accessible (e.g., /wolfs setlevel, /wolfs spawn)
         if (subCommand.equals("setlevel") || subCommand.equals("forcerm") || subCommand.equals("frm") || subCommand.equals("delete") || subCommand.equals("spawn")) {
-
             if (!player.hasPermission("mywolfs.admin")) {
                 MyWolfs.getInstance().sendConfigMessage(player, "no_permission");
                 return true;
             }
 
-            // --- SETLEVEL ---
             if (subCommand.equals("setlevel")) {
                 if (args.length < 3) {
-                    MyWolfs.getInstance().sendConfigMessage(player, "usage_setlevel"); // Note: You might need to update this message in config.yml
+                    MyWolfs.getInstance().sendConfigMessage(player, "usage_setlevel");
                     return true;
                 }
                 String targetName = args[1];
@@ -449,7 +436,6 @@ public class WolfsCommand implements CommandExecutor {
                 return true;
             }
 
-            // --- FORCE REMOVE ---
             if (subCommand.equals("forcerm") || subCommand.equals("frm") || subCommand.equals("delete")) {
                 Wolf wolf;
                 if (args.length >= 2) {
@@ -474,7 +460,6 @@ public class WolfsCommand implements CommandExecutor {
                 return true;
             }
 
-            // --- SPAWN ---
             if (subCommand.equals("spawn")) {
                 if (args.length < 2) {
                     MyWolfs.getInstance().sendConfigMessage(player, "admin_spawn_usage");
@@ -502,44 +487,7 @@ public class WolfsCommand implements CommandExecutor {
         }
         //endregion
 
-        //region LIST COMMAND
-        if (subCommand.equals("list")) {
-            for (Wolf wolf : player.getWorld().getEntitiesByClass(Wolf.class)) {
-                if (wolf.isTamed() && player.equals(wolf.getOwner())) {
-                    WolfDataManager.updateWolf(wolf);
-                }
-            }
-
-            List<String> wolfPaths = WolfDataManager.getPlayerWolves(player);
-
-            if (wolfPaths.isEmpty()) {
-                MyWolfs.getInstance().sendConfigMessage(player, "list_empty");
-                return true;
-            }
-
-            MyWolfs.getInstance().sendConfigMessage(player, "list_header", "%count%", String.valueOf(wolfPaths.size()));
-
-            for (String path : wolfPaths) {
-                String name = WolfDataManager.getConfig().getString(path + ".name", "Unknown");
-                int level = WolfDataManager.getConfig().getInt(path + ".level", 1);
-
-                String worldName = WolfDataManager.getConfig().getString(path + ".world", "world");
-                if (worldName.equals("world")) worldName = "Overworld";
-                else if (worldName.equals("world_nether")) worldName = "Nether";
-                else if (worldName.equals("world_the_end")) worldName = "The End";
-
-                String formattedItem = MyWolfs.getInstance().getConfig().getString("messages.list_item", "<yellow>%name% (Lv.%level%) - %world%");
-                formattedItem = formattedItem.replace("%name%", name)
-                        .replace("%level%", String.valueOf(level))
-                        .replace("%world%", worldName);
-
-                player.sendMessage(MiniMessage.miniMessage().deserialize(formattedItem));
-            }
-            return true;
-        }
-        //endregion
-
-        //region REMOVE COMMAND
+        //region REMOVE & CONFIRM COMMANDS
         if (subCommand.equals("remove") || subCommand.equals("delete")) {
             Wolf wolf = findWolf(player, args);
             if (wolf == null) {
@@ -558,9 +506,7 @@ public class WolfsCommand implements CommandExecutor {
             MyWolfs.getInstance().sendConfigMessage(player, "confirm_remove", "%name%", wolfName);
             return true;
         }
-        //endregion
 
-        //region CONFIRM COMMAND
         if (subCommand.equals("confirm")) {
             WolfDeletionRequest request = pendingDeletions.get(player.getUniqueId());
 
@@ -644,9 +590,7 @@ public class WolfsCommand implements CommandExecutor {
                 return true;
             }
 
-            // CHECK: Did the player specify a name?
             if (args.length >= 3) {
-                // Specific wolf by name
                 Wolf wolf = findWolfByName(player, args[2]);
                 if (wolf == null) {
                     MyWolfs.getInstance().sendConfigMessage(player, "wolf_not_found");
@@ -655,7 +599,6 @@ public class WolfsCommand implements CommandExecutor {
                 WolfModeManager.setMode(wolf, targetMode);
                 MyWolfs.getInstance().sendConfigMessage(player, targetMode == WolfModeManager.Mode.AGGRESSIVE ? "mode_aggressive" : "mode_normal");
             } else {
-                // AREA OF EFFECT: Apply to all nearby owned wolves
                 int count = 0;
                 for (Entity entity : player.getNearbyEntities(20, 20, 20)) {
                     if (entity instanceof Wolf wolf && player.equals(wolf.getOwner())) {
@@ -790,85 +733,80 @@ public class WolfsCommand implements CommandExecutor {
         }
         //endregion
 
-        //region STATS COMMAND (Replaces old stats/ranks)
-        if (!subCommand.equals("stats")) {
-            MyWolfs.getInstance().sendConfigMessage(player, "unknown_subcommand");
-            return true;
-        }
+        //region STATS COMMAND
+        if (subCommand.equals("stats")) {
+            Wolf wolf = findWolf(player, args);
 
-        Wolf wolf = findWolf(player, args);
+            // 1. If the wolf is loaded
+            if (wolf != null) {
+                var pdc = wolf.getPersistentDataContainer();
+                int level = pdc.getOrDefault(MyWolfs.KEY_LEVEL, PersistentDataType.INTEGER, 1);
+                int xp = pdc.getOrDefault(MyWolfs.KEY_XP, PersistentDataType.INTEGER, 0);
+                int kills = pdc.getOrDefault(MyWolfs.KEY_KILLS, PersistentDataType.INTEGER, 0);
+                String name = pdc.getOrDefault(MyWolfs.KEY_WOLF_NAME, PersistentDataType.STRING, "Wolf");
 
-        // 1. If the wolf is loaded
-        if (wolf != null) {
-            var pdc = wolf.getPersistentDataContainer();
-            int level = pdc.getOrDefault(MyWolfs.KEY_LEVEL, PersistentDataType.INTEGER, 1);
-            int xp = pdc.getOrDefault(MyWolfs.KEY_XP, PersistentDataType.INTEGER, 0);
-            int kills = pdc.getOrDefault(MyWolfs.KEY_KILLS, PersistentDataType.INTEGER, 0);
-            String name = pdc.getOrDefault(MyWolfs.KEY_WOLF_NAME, PersistentDataType.STRING, "Wolf");
+                String h = pdc.getOrDefault(MyWolfs.KEY_RANK_HEALTH, PersistentDataType.STRING, "?");
+                String d = pdc.getOrDefault(MyWolfs.KEY_RANK_DAMAGE, PersistentDataType.STRING, "?");
+                String s = pdc.getOrDefault(MyWolfs.KEY_RANK_SPEED, PersistentDataType.STRING, "?");
+                String a = pdc.getOrDefault(MyWolfs.KEY_RANK_ARMOR, PersistentDataType.STRING, "?");
+                String requiredItem = pdc.getOrDefault(MyWolfs.KEY_UPGRADE_ITEM, PersistentDataType.STRING, "DIAMOND");
 
-            String h = pdc.getOrDefault(MyWolfs.KEY_RANK_HEALTH, PersistentDataType.STRING, "?");
-            String d = pdc.getOrDefault(MyWolfs.KEY_RANK_DAMAGE, PersistentDataType.STRING, "?");
-            String s = pdc.getOrDefault(MyWolfs.KEY_RANK_SPEED, PersistentDataType.STRING, "?");
-            String a = pdc.getOrDefault(MyWolfs.KEY_RANK_ARMOR, PersistentDataType.STRING, "?");
-            String requiredItem = pdc.getOrDefault(MyWolfs.KEY_UPGRADE_ITEM, PersistentDataType.STRING, "DIAMOND");
-            double maxHp = wolf.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue();
-            double currentHp = wolf.getHealth();
-            double dmg = wolf.getAttribute(org.bukkit.attribute.Attribute.ATTACK_DAMAGE).getValue();
-            double spd = wolf.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED).getValue() * 100;
-            double arm = wolf.getAttribute(org.bukkit.attribute.Attribute.ARMOR).getValue();
+                double maxHp = wolf.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue();
+                double currentHp = wolf.getHealth();
+                double dmg = wolf.getAttribute(org.bukkit.attribute.Attribute.ATTACK_DAMAGE).getValue();
+                double spd = wolf.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED).getValue() * 100;
+                double arm = wolf.getAttribute(org.bukkit.attribute.Attribute.ARMOR).getValue();
 
-            displayStats(player, name, level, xp, h, d, s, a, requiredItem, kills, currentHp, maxHp, dmg, spd, arm);
-            return true;
-        }
-
-        // 2. If the wolf is unloaded (read from DB)
-        if (args.length < 2) {
-            MyWolfs.getInstance().sendConfigMessage(player, "wolf_not_found");
-            return true;
-        }
-
-        String targetName = args[1];
-        String wolfPath = null;
-        var db = WolfDataManager.getConfig();
-
-        if (db.getConfigurationSection("wolves") != null) {
-            for (String key : db.getConfigurationSection("wolves").getKeys(false)) {
-                String path = "wolves." + key;
-                if (targetName.equalsIgnoreCase(db.getString(path + ".name")) && player.getUniqueId().toString().equals(db.getString(path + ".owner"))) {
-                    wolfPath = path;
-                    break;
-                }
+                displayStats(player, name, level, xp, h, d, s, a, requiredItem, kills, currentHp, maxHp, dmg, spd, arm);
+                return true;
             }
-        }
 
-        if (wolfPath == null) {
-            MyWolfs.getInstance().sendConfigMessage(player, "wolf_not_found");
+            // 2. If the wolf is unloaded
+            if (args.length < 2) {
+                MyWolfs.getInstance().sendConfigMessage(player, "wolf_not_found");
+                return true;
+            }
+
+            String targetName = args[1];
+            String wolfUUID = WolfDataManager.getWolfUUIDByOwnerAndName(player, targetName);
+
+            if (wolfUUID == null) {
+                MyWolfs.getInstance().sendConfigMessage(player, "wolf_not_found");
+                return true;
+            }
+
+            var data = WolfDataManager.getWolfDataFromDB(wolfUUID);
+            if (data == null) {
+                MyWolfs.getInstance().sendConfigMessage(player, "wolf_not_found");
+                return true;
+            }
+
+            // Calculate stats from DB
+            double[] calculated = WolfStatsManager.calculateStatsFromDB(data);
+            double maxHp = calculated[0];
+            double dmg = calculated[1];
+            double spd = calculated[2];
+            double arm = calculated[3];
+
+            displayStats(player,
+                    (String) data.get("name"),
+                    (int) data.get("level"),
+                    (int) data.get("xp"),
+                    (String) data.get("rank_health"),
+                    (String) data.get("rank_damage"),
+                    (String) data.get("rank_speed"),
+                    (String) data.get("rank_armor"),
+                    (String) data.get("upgrade_item"),
+                    (int) data.get("kills"),
+                    maxHp, maxHp, dmg, spd, arm
+            );
             return true;
         }
-
-        int dbKills = db.getInt(wolfPath + ".kills", 0);
-        String dbRequiredItem = db.getString(wolfPath + ".upgrade_item", "DIAMOND");
-        double dbMaxHp = db.getDouble(wolfPath + ".stats.health", 20.0);
-        double dbDmg = db.getDouble(wolfPath + ".stats.damage", 4.0);
-        double dbSpd = db.getDouble(wolfPath + ".stats.speed", 0.3) * 100;
-        double dbArm = db.getDouble(wolfPath + ".stats.armor", 0.0);
-
-        displayStats(player,
-                db.getString(wolfPath + ".name", targetName),
-                db.getInt(wolfPath + ".level", 1),
-                db.getInt(wolfPath + ".xp", 0),
-                db.getString(wolfPath + ".ranks.health", "?"),
-                db.getString(wolfPath + ".ranks.damage", "?"),
-                db.getString(wolfPath + ".ranks.speed", "?"),
-                db.getString(wolfPath + ".ranks.armor", "?"),
-                dbRequiredItem,
-                dbKills,
-                dbMaxHp, dbMaxHp, dbDmg, dbSpd, dbArm
-        );
-        return true;
         //endregion
-    }
 
+        MyWolfs.getInstance().sendConfigMessage(player, "unknown_subcommand");
+        return true;
+    }
     //region HELPER METHODS
     private void displayStats(Player player, String name, int level, int xp, String h, String d, String s, String a,
                               String requiredItem, int kills, double currentHp, double maxHp, double dmg, double spd, double arm) {

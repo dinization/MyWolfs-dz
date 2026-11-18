@@ -84,7 +84,7 @@ upgrade_items:
 # --- General Settings ---
 settings:
   # Utilities:
-  autosave_interval_minutes: 5
+  scoreboard_update_interval_minutes: 5
 
   # Wolves Settings
   wolf_friendly_fire: false

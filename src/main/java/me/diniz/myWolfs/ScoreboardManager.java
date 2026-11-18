@@ -71,7 +71,7 @@ public class ScoreboardManager {
                 MiniMessage.miniMessage().deserialize("<gold><bold>SERVER'S BEST WOLVES"));
         obj.setDisplaySlot(DisplaySlot.SIDEBAR);
 
-        int interval = MyWolfs.getInstance().getConfig().getInt("settings.autosave_interval_minutes", 5);
+        int interval = MyWolfs.getInstance().getConfig().getInt("settings.scoreboard_update_interval_minutes", 5);
 
         // Master Wolf (Level)
         obj.getScore("§e§lMaster Wolf (Level)").setScore(14);
