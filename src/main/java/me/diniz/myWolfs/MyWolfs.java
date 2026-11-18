@@ -40,6 +40,8 @@ public final class MyWolfs extends JavaPlugin {
         // and also updates them to the new version format if needed.
         DataMigrationManager.runAllMigrations(this);
 
+        // SQL managment
+        FoxDataManager.setup();
         // Setup the data managers (loads files into memory)
         WolfDataManager.setup();
         FoxDataManager.setup();
@@ -47,6 +49,8 @@ public final class MyWolfs extends JavaPlugin {
         WolfModeManager.startTask(this);
         // Periodic cleanup of stale post-duel aggro locks
         DuelManager.startAggroLockCleanupTask();
+
+
 
         UpdateChecker updateChecker = new UpdateChecker(this, "mywolfs");
 
@@ -114,6 +118,10 @@ public final class MyWolfs extends JavaPlugin {
         WolfDataManager.saveAllWolvesOnShutdown();
         FoxDataManager.saveAllFoxesSync();
         FoxDataManager.saveFile();
+
+        // Close the database connection
+        DatabaseManager.close();
+
         getLogger().info("MyWolfs disabled.");
     }
 
