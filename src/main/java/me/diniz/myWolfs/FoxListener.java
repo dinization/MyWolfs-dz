@@ -83,7 +83,7 @@ public class FoxListener implements Listener {
         fox.setCustomNameVisible(true);
 
         // Save the fox to the database (this also saves the owner to PDC)
-        FoxDataManager.saveFox(fox, owner);
+        FoxDataManager.saveFox(fox, owner.getUniqueId());
     }
 
     //region Helper Methods
@@ -111,26 +111,17 @@ public class FoxListener implements Listener {
 
     // Made static so it can be used in setupAdoptedFox
     private static String generateUniqueName(Player owner) {
-        var db = FoxDataManager.getConfig();
-        java.util.List<String> existingNames = new java.util.ArrayList<>();
-
-        if (db.getConfigurationSection("foxes") != null) {
-            for (String key : db.getConfigurationSection("foxes").getKeys(false)) {
-                String path = "foxes." + key;
-                if (owner.getUniqueId().toString().equals(db.getString(path + ".owner"))) {
-                    existingNames.add(db.getString(path + ".name", "Fox"));
-                }
-            }
-        }
-
-        if (!existingNames.contains("Fox")) {
+        // 1. Check if the base name "Fox" is taken
+        if (!FoxDataManager.isNameTakenInDB(owner, "Fox")) {
             return "Fox";
         }
 
+        // 2. If taken, loop to find "Fox-2", "Fox-3", etc.
         int suffix = 2;
-        while (existingNames.contains("Fox-" + suffix)) {
+        while (FoxDataManager.isNameTakenInDB(owner, "Fox-" + suffix)) {
             suffix++;
         }
+
         return "Fox-" + suffix;
     }
 

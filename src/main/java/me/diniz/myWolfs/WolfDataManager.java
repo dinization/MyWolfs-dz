@@ -43,24 +43,27 @@ public class WolfDataManager {
     }
 
     private static void migrateFromYaml(File oldFile) {
-        MyWolfs.getInstance().getLogger().info("Migrating wolves data from YAML to SQLite...");
+
         YamlConfiguration oldConfig = YamlConfiguration.loadConfiguration(oldFile);
 
         if (!oldConfig.contains("wolves")) {
             oldFile.delete();
             return;
         }
+        MyWolfs.getInstance().getLogger().info("Migrating wolves data from YAML to SQLite...");
 
-        String sql = "INSERT OR IGNORE INTO wolves (uuid, owner, name, level, xp, kills, rank_health, rank_damage, rank_speed, rank_armor, world, chunk_x, chunk_z, upgrade_item) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT OR IGNORE INTO wolves (uuid, owner, name, level, xp, kills, rank_health, rank_damage," +
+                " rank_speed, rank_armor, world, chunk_x, chunk_z, upgrade_item, variant, stat_health_mult," +
+                " stat_damage_mult, stat_speed_mult, stat_armor_flat, is_legacy) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-        try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        Connection conn = DatabaseManager.getConnection();
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             for (String key : oldConfig.getConfigurationSection("wolves").getKeys(false)) {
                 String path = "wolves." + key;
 
-                String owner = oldConfig.getString(path + ".owner");
+                String ownerUUIDString = oldConfig.getString(path + ".owner");
                 String name = oldConfig.getString(path + ".name", "Wolf");
                 int level = oldConfig.getInt(path + ".level", 1);
                 int xp = oldConfig.getInt(path + ".xp", 0);
@@ -75,7 +78,7 @@ public class WolfDataManager {
                 String upgradeItem = oldConfig.getString(path + ".upgrade_item", "DIAMOND");
 
                 pstmt.setString(1, key);
-                pstmt.setString(2, owner);
+                pstmt.setString(2, ownerUUIDString);
                 pstmt.setString(3, name);
                 pstmt.setInt(4, level);
                 pstmt.setInt(5, xp);
@@ -88,6 +91,12 @@ public class WolfDataManager {
                 pstmt.setInt(12, chunkX);
                 pstmt.setInt(13, chunkZ);
                 pstmt.setString(14, upgradeItem);
+                pstmt.setString(15, "pale");
+                pstmt.setDouble(16, 1.0);
+                pstmt.setDouble(17, 1.0);
+                pstmt.setDouble(18, 1.0);
+                pstmt.setDouble(19, 0.0);
+                pstmt.setInt(20, 1);
                 pstmt.addBatch();
             }
 
@@ -103,9 +112,11 @@ public class WolfDataManager {
     //endregion
 
     //region SAVE & UPDATE WOLVES
-    public static void saveWolf(Wolf wolf, Player owner) {
-        String sql = "INSERT OR REPLACE INTO wolves (uuid, owner, name, level, xp, kills, rank_health, rank_damage, rank_speed, rank_armor, world, chunk_x, chunk_z, upgrade_item, variant, stat_health_mult, stat_damage_mult, stat_speed_mult, stat_armor_flat) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    public static void saveWolf(Wolf wolf, UUID ownerUUID) {
+        String sql = "INSERT OR REPLACE INTO wolves (uuid, owner, name, level, xp, kills, rank_health, rank_damage," +
+                " rank_speed, rank_armor, world, chunk_x, chunk_z, upgrade_item, variant, stat_health_mult," +
+                " stat_damage_mult, stat_speed_mult, stat_armor_flat, is_legacy) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         Connection conn = DatabaseManager.getConnection();
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -113,7 +124,7 @@ public class WolfDataManager {
             String uuid = wolf.getUniqueId().toString();
 
             pstmt.setString(1, uuid);
-            pstmt.setString(2, owner.getUniqueId().toString());
+            pstmt.setString(2, ownerUUID.toString());
             pstmt.setString(3, pdc.getOrDefault(MyWolfs.KEY_WOLF_NAME, PersistentDataType.STRING, "Wolf"));
             pstmt.setInt(4, pdc.getOrDefault(MyWolfs.KEY_LEVEL, PersistentDataType.INTEGER, 1));
             pstmt.setInt(5, pdc.getOrDefault(MyWolfs.KEY_XP, PersistentDataType.INTEGER, 0));
@@ -131,6 +142,7 @@ public class WolfDataManager {
             pstmt.setDouble(17, pdc.getOrDefault(MyWolfs.KEY_STAT_DAMAGE_MULT, PersistentDataType.DOUBLE, 1.0));
             pstmt.setDouble(18, pdc.getOrDefault(MyWolfs.KEY_STAT_SPEED_MULT, PersistentDataType.DOUBLE, 1.0));
             pstmt.setDouble(19, pdc.getOrDefault(MyWolfs.KEY_STAT_ARMOR_FLAT, PersistentDataType.DOUBLE, 0.0));
+            pstmt.setInt(20, 0);
 
             pstmt.executeUpdate();
         } catch (SQLException e) {
@@ -140,9 +152,10 @@ public class WolfDataManager {
     }
 
     public static void updateWolf(Wolf wolf) {
-        Player owner = (Player) wolf.getOwner();
-        if (owner != null) {
-            saveWolf(wolf, owner);
+        // Safely get the owner UUID, even if the owner is offline
+        UUID ownerUUID = wolf.getOwnerUniqueId();
+        if (ownerUUID != null) {
+            saveWolf(wolf, ownerUUID);
         }
     }
     //endregion
@@ -156,8 +169,8 @@ public class WolfDataManager {
         DuelManager.clearAggroLock(wolfUUID);
 
         String sql = "DELETE FROM wolves WHERE uuid = ?";
-        try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        Connection conn = DatabaseManager.getConnection();
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, wolfUUID.toString());
             pstmt.executeUpdate();
         } catch (SQLException e) {
@@ -170,19 +183,15 @@ public class WolfDataManager {
     //region DATABASE QUERIES (READ)
     public static TopList getTopWolves(String category) {
         TopList topList = new TopList();
-        String column = "level";
-        if (category.equalsIgnoreCase("kills")) column = "kills";
-        else if (category.equalsIgnoreCase("damage")) {
-            // Damage was previously a calculated stat. For SQL simplicity, we sort by level or add a damage column.
-            // For now, let's assume we order by level if damage is requested (or you can add a damage column to the table).
-            column = "level";
-        }
 
-        String sql = "SELECT name, owner, " + column + " as val FROM wolves ORDER BY val DESC LIMIT 3";
+        // Base query (fetches all wolves, we will sort in memory for damage since it's calculated)
+        String sql = "SELECT * FROM wolves";
 
-        try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql);
+        Connection conn = DatabaseManager.getConnection();
+        try (PreparedStatement pstmt = conn.prepareStatement(sql);
              ResultSet rs = pstmt.executeQuery()) {
+
+            List<TopWolf> tempList = new ArrayList<>();
 
             while (rs.next()) {
                 String name = rs.getString("name");
@@ -194,9 +203,40 @@ public class WolfDataManager {
                     if (p.getName() != null) ownerName = p.getName();
                 }
 
-                String value = String.valueOf(rs.getInt("val"));
-                topList.wolves.add(new TopWolf(name, ownerName, value));
+                String valueStr = "0";
+
+                if (category.equalsIgnoreCase("level")) {
+                    valueStr = String.valueOf(rs.getInt("level"));
+                } else if (category.equalsIgnoreCase("kills")) {
+                    valueStr = String.valueOf(rs.getInt("kills"));
+                } else if (category.equalsIgnoreCase("damage")) {
+                    // To get the exact damage, we need to calculate it.
+                    java.util.Map<String, Object> data = new java.util.HashMap<>();
+                    data.put("level", rs.getInt("level"));
+                    data.put("rank_damage", rs.getString("rank_damage"));
+                    data.put("variant", rs.getString("variant"));
+                    data.put("stat_damage_mult", rs.getDouble("stat_damage_mult"));
+
+                    double[] calculated = WolfStatsManager.calculateStatsFromDB(data);
+                    double damage = calculated[1];
+                    valueStr = String.format("%.2f", damage);
+                }
+
+                tempList.add(new TopWolf(name, ownerName, valueStr));
             }
+
+            // Sort the list based on the category
+            if (category.equalsIgnoreCase("damage")) {
+                tempList.sort((a, b) -> Double.compare(Double.parseDouble(b.value), Double.parseDouble(a.value)));
+            } else {
+                tempList.sort((a, b) -> Integer.compare(Integer.parseInt(b.value), Integer.parseInt(a.value)));
+            }
+
+            // Take the top 3
+            for (int i = 0; i < Math.min(3, tempList.size()); i++) {
+                topList.wolves.add(tempList.get(i));
+            }
+
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -206,8 +246,8 @@ public class WolfDataManager {
     public static List<String> getPlayerWolves(Player player) {
         List<String> uuids = new ArrayList<>();
         String sql = "SELECT uuid FROM wolves WHERE owner = ?";
-        try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        Connection conn = DatabaseManager.getConnection();
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, player.getUniqueId().toString());
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
@@ -222,8 +262,8 @@ public class WolfDataManager {
 
     public static int getRPGWolfCount(Player player) {
         String sql = "SELECT COUNT(*) AS count FROM wolves WHERE owner = ? AND level > 0";
-        try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        Connection conn = DatabaseManager.getConnection();
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, player.getUniqueId().toString());
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
@@ -238,8 +278,8 @@ public class WolfDataManager {
 
     public static boolean isNameTakenInDB(Player player, String name) {
         String sql = "SELECT COUNT(*) AS count FROM wolves WHERE owner = ? AND LOWER(name) = LOWER(?)";
-        try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        Connection conn = DatabaseManager.getConnection();
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, player.getUniqueId().toString());
             pstmt.setString(2, name);
             try (ResultSet rs = pstmt.executeQuery()) {
@@ -305,6 +345,29 @@ public class WolfDataManager {
             e.printStackTrace();
         }
         return null; // Not found
+    }
+
+    public static void checkAndUpgradeLegacy(Wolf wolf) {
+        if (wolf == null || !wolf.isValid()) return;
+
+        String uuid = wolf.getUniqueId().toString();
+        String sql = "SELECT is_legacy FROM wolves WHERE uuid = ?";
+
+        Connection conn = DatabaseManager.getConnection();
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, uuid);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next() && rs.getInt("is_legacy") == 1) {
+                    UUID ownerUUID = wolf.getOwnerUniqueId();
+                    if (ownerUUID != null) {
+                        saveWolf(wolf, ownerUUID);
+                        MyWolfs.getInstance().getLogger().info("Upgraded legacy wolf data: " + uuid);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
     }
     //endregion
 }

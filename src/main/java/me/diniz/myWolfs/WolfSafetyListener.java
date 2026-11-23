@@ -28,8 +28,7 @@ public class WolfSafetyListener implements Listener {
 
         if (event.getEntity() instanceof Fox fox) {
 
-            String owner = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
-            if (owner != null && !owner.isEmpty() && fox.getHealth() > 0) {
+            if (fox.getHealth() > 0) {
                 FoxDataManager.updateFox(fox);
             }
         }

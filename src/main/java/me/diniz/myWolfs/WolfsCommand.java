@@ -156,6 +156,7 @@ public class WolfsCommand implements CommandExecutor {
             Wolf wolf = (Wolf) Bukkit.getEntity(wolfUUID);
 
             if (wolf != null && wolf.isValid()) {
+                WolfDataManager.checkAndUpgradeLegacy(wolf);
                 performTeleport(player, wolf, targetName, currentTime);
             } else {
                 var dbData = WolfDataManager.getWolfDataFromDB(wolfUUIDString);
@@ -184,6 +185,7 @@ public class WolfsCommand implements CommandExecutor {
                         chunk.removePluginChunkTicket(MyWolfs.getInstance());
 
                         if (loadedWolf != null && loadedWolf.isValid()) {
+                            WolfDataManager.checkAndUpgradeLegacy(loadedWolf);
                             performTeleport(player, loadedWolf, targetName, currentTime);
                         } else {
                             MyWolfs.getInstance().sendConfigMessage(player, "call_not_found");
@@ -260,6 +262,8 @@ public class WolfsCommand implements CommandExecutor {
                         chunk.removePluginChunkTicket(MyWolfs.getInstance());
 
                         if (loadedFox != null && loadedFox.isValid()) {
+                            loadedFox.getPersistentDataContainer().set(MyWolfs.KEY_FOX_OWNER,
+                                    PersistentDataType.STRING, player.getUniqueId().toString());
                             DuelManager.resetPetState(loadedFox);
                             loadedFox.teleport(player.getLocation());
                             if (loadedFox instanceof io.papermc.paper.entity.Leashable leashableFox) {
@@ -288,32 +292,34 @@ public class WolfsCommand implements CommandExecutor {
             String oldName = args[1];
             String newName = args[2];
 
-            Fox targetFox = null;
-            String playerUUID = player.getUniqueId().toString();
+            // 1. Try to find the fox UUID in the DB first (More reliable than PDC)
+            String foxUUIDStr = FoxDataManager.getFoxUUIDByOwnerAndName(player, oldName);
 
-            for (Fox fox : player.getWorld().getEntitiesByClass(Fox.class)) {
-                String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
-                String foxName = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING);
-
-                if (playerUUID.equals(ownerUUID) && oldName.equalsIgnoreCase(foxName)) {
-                    targetFox = fox;
-                    break;
-                }
-            }
-
-            if (targetFox == null) {
+            if (foxUUIDStr == null) {
                 MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
                 return true;
             }
 
+            // 2. Check if the new name is already taken
             if (FoxDataManager.isNameTakenInDB(player, newName)) {
                 MyWolfs.getInstance().sendConfigMessage(player, "fox_name_in_use", "%name%", newName);
                 return true;
             }
 
+            // 3. Now find the entity in the world to update its visual/PDC
+            UUID foxUUID = UUID.fromString(foxUUIDStr);
+            Fox targetFox = (Fox) Bukkit.getEntity(foxUUID);
+
+            if (targetFox == null || !targetFox.isValid()) {
+                // The fox exists in DB but is not loaded in the world
+                MyWolfs.getInstance().sendConfigMessage(player, "fox_must_be_loaded");
+                return true;
+            }
+
+            // 4. Update PDC, Visual, and DB
             targetFox.getPersistentDataContainer().set(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING, newName);
             targetFox.customName(net.kyori.adventure.text.Component.text(newName));
-            FoxDataManager.saveFox(targetFox, player);
+            FoxDataManager.saveFox(targetFox, player.getUniqueId());
 
             MyWolfs.getInstance().sendConfigMessage(player, "fox_renamed", "%name%", newName);
             return true;
@@ -739,6 +745,7 @@ public class WolfsCommand implements CommandExecutor {
 
             // 1. If the wolf is loaded
             if (wolf != null) {
+                WolfDataManager.checkAndUpgradeLegacy(wolf);
                 var pdc = wolf.getPersistentDataContainer();
                 int level = pdc.getOrDefault(MyWolfs.KEY_LEVEL, PersistentDataType.INTEGER, 1);
                 int xp = pdc.getOrDefault(MyWolfs.KEY_XP, PersistentDataType.INTEGER, 0);

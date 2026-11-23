@@ -26,6 +26,11 @@ public class DatabaseManager {
             MyWolfs.getInstance().getLogger().info("Connected to SQLite database.");
 
             createTables();
+            try (java.sql.Statement stmt = connection.createStatement()) {
+                try {
+                    stmt.execute("ALTER TABLE wolves ADD COLUMN is_legacy INTEGER DEFAULT 0");
+                } catch (SQLException ignored) {}
+            }
         } catch (SQLException e) {
             MyWolfs.getInstance().getLogger().severe("Could not connect to SQLite database!");
             e.printStackTrace();
@@ -53,7 +58,8 @@ public class DatabaseManager {
                 "stat_health_mult REAL," +
                 "stat_damage_mult REAL," +
                 "stat_speed_mult REAL," +
-                "stat_armor_flat REAL" +
+                "stat_armor_flat REAL," +
+                "is_legacy INTEGER DEFAULT 0" + // [NOVO]
                 ");";
         // SQL statement to create the foxes table
         String foxesTable = "CREATE TABLE IF NOT EXISTS foxes (" +

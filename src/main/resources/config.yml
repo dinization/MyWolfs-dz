@@ -264,6 +264,7 @@ messages:
   fox_already_claimed: "<red>This fox already belongs to someone else."
   fox_limit_reached: "<red>You have reached the maximum number of foxes (%max%)!"
   fox_renamed: "<green>Fox renamed to %name%!"
+  fox_must_be_loaded: "Fox must be loaded to be renamed! <yellow>(try using /wolfs foxcall first)"
   fox_name_in_use: "<red>You already have a fox named %name%!"
   fox_not_found: "<red>You don't have any fox with that name!"
   fox_call_success: "<green>%name% has been teleported to you!"

@@ -27,13 +27,13 @@ public class FoxDataManager {
     }
 
     private static void migrateFromYaml(File oldFile) {
-        MyWolfs.getInstance().getLogger().info("Migrating foxes data from YAML to SQLite...");
         YamlConfiguration oldConfig = YamlConfiguration.loadConfiguration(oldFile);
 
         if (!oldConfig.contains("foxes")) {
             oldFile.delete();
             return;
         }
+        MyWolfs.getInstance().getLogger().info("Migrating foxes data from YAML to SQLite...");
 
         String sql = "INSERT OR IGNORE INTO foxes (uuid, owner, name, world, chunk_x, chunk_z) VALUES (?, ?, ?, ?, ?, ?)";
 
@@ -67,7 +67,7 @@ public class FoxDataManager {
     //endregion
 
     //region SAVE & UPDATE
-    public static void saveFox(Fox fox, Player owner) {
+    public static void saveFox(Fox fox, UUID ownerUUID) {
         String sql = "INSERT OR REPLACE INTO foxes (uuid, owner, name, world, chunk_x, chunk_z) VALUES (?, ?, ?, ?, ?, ?)";
 
         Connection conn = DatabaseManager.getConnection();
@@ -76,7 +76,7 @@ public class FoxDataManager {
             String uuid = fox.getUniqueId().toString();
 
             pstmt.setString(1, uuid);
-            pstmt.setString(2, owner.getUniqueId().toString());
+            pstmt.setString(2, ownerUUID.toString());
             pstmt.setString(3, pdc.getOrDefault(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING, "Fox"));
             pstmt.setString(4, fox.getWorld().getName());
             pstmt.setInt(5, fox.getLocation().getChunk().getX());
@@ -90,14 +90,22 @@ public class FoxDataManager {
     }
 
     public static void updateFox(Fox fox) {
-        // For SQLite, UPDATE is identical to INSERT OR REPLACE.
-        // We just need to find the owner first.
-        String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
-        if (ownerUUID != null) {
-            Player owner = Bukkit.getPlayer(UUID.fromString(ownerUUID));
-            if (owner != null) {
-                saveFox(fox, owner);
+        String uuid = fox.getUniqueId().toString();
+        String sql = "SELECT owner FROM foxes WHERE uuid = ?";
+
+        Connection conn = DatabaseManager.getConnection();
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, uuid);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    String ownerUUID = rs.getString("owner");
+                    if (ownerUUID != null && !ownerUUID.isEmpty()) {
+                        saveFox(fox, UUID.fromString(ownerUUID));
+                    }
+                }
             }
+        } catch (SQLException e) {
+            e.printStackTrace();
         }
     }
     //endregion

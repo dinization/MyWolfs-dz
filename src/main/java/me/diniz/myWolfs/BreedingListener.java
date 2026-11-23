@@ -26,7 +26,7 @@ public class BreedingListener implements Listener {
         pdc.set(MyWolfs.KEY_WOLF_NAME, PersistentDataType.STRING, "TEMP_" + babyWolf.getUniqueId().toString().substring(0, 5));
 
         // 2. Save to database first so it exists (even though it's level 0)
-        WolfDataManager.saveWolf(babyWolf, owner);
+        WolfDataManager.saveWolf(babyWolf, owner.getUniqueId());
 
         // Mark as baby (Level 0 = cannot level up, doesn't count for limit)
         pdc.set(MyWolfs.KEY_LEVEL, PersistentDataType.INTEGER, 0);

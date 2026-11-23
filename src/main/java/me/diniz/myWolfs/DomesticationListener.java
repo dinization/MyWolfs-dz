@@ -30,7 +30,7 @@ public class DomesticationListener implements Listener {
         var pdc = wolf.getPersistentDataContainer();
 
         pdc.set(MyWolfs.KEY_WOLF_NAME, PersistentDataType.STRING, "TEMP_" + wolf.getUniqueId().toString().substring(0, 5));
-        WolfDataManager.saveWolf(wolf, owner);
+        WolfDataManager.saveWolf(wolf, owner.getUniqueId());
 
         int maxWolves = MyWolfs.getInstance().getConfig().getInt("max_wolves", 3);
         int currentWolfCount = WolfDataManager.getRPGWolfCount(owner);
