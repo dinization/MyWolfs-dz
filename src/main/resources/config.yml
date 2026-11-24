@@ -386,5 +386,68 @@ messages:
 
   help_footer: "<gray>Tip: If you omit a name, the plugin targets the pet you're aiming at."
 
+  # --- GUI Messages ---
+  gui_main_title: "MyWolfs Menu"
+  gui_wolves_btn: "<yellow>Your Wolves"
+  gui_wolves_btn_lore: "<gray>Click to view your wolves."
+  gui_foxes_btn: "<yellow>Your Foxes"
+  gui_foxes_btn_lore: "<gray>Click to view your foxes."
+  gui_close_btn: "<red>Close"
+  gui_close_btn_lore: "<gray>Close this menu."
+
+  gui_wolf_list_title: "Your Wolves - Page %page%"
+  gui_wolf_item_name: "<yellow>%name% <gray>(Lv.%level%)"
+  gui_wolf_item_lore: "<gray>Click to manage this wolf."
+
+  gui_prev_page: "<green>Previous Page"
+  gui_prev_page_lore: "<gray>Go to page %page%"
+  gui_next_page: "<green>Next Page"
+  gui_next_page_lore: "<gray>Go to page %page%"
+  gui_back_btn: "<red>Back"
+  gui_back_btn_lore: "<gray>Return to the previous menu."
+
+  gui_wolf_manage_title: "Wolf Management"
+
+  gui_wolf_info_name: "<yellow>%name% <gray>(Lv.%level%)"
+  gui_wolf_info_lore_1: "<gray>Level: <white>%level%"
+  gui_wolf_info_lore_2: "<gray>XP: <white>%xp%"
+  gui_wolf_info_lore_3: "<gray>Kills: <white>%kills%"
+  gui_wolf_info_lore_4: "<gray>Ranks: <red>%h% <dark_red>%d% <green>%s% <gray>%a%"
+  gui_wolf_stats_btn: "<yellow>Combat Stats"
+  gui_wolf_stats_lore_health: "<gray>Max Health: <red>%hp%"
+  gui_wolf_stats_lore_damage: "<gray>Damage: <dark_red>%dmg%"
+  gui_wolf_stats_lore_speed: "<gray>Speed: <green>%spd%"
+  gui_wolf_stats_lore_armor: "<gray>Armor: <white>%armor%"
+
+  gui_wolf_mode_btn: "<yellow>Toggle Mode"
+  gui_wolf_mode_lore: "<gray>Change combat behavior."
+  gui_wolf_call_btn: "<yellow>Call Wolf"
+  gui_wolf_call_lore: "<gray>Teleport to you."
+
+  # --- GUI Remove ---
+  gui_wolf_remove_btn: "<red>Remove Wolf"
+  gui_wolf_remove_lore: "<gray>Delete this wolf permanently."
+
+  gui_confirm_title: "<dark_red>Confirm Removal"
+  gui_confirm_warning: "<red>Are you sure you want to delete %name%?"
+  gui_confirm_warning_lore: "<gray>This action cannot be undone."
+  gui_confirm_yes_btn: "<green>Yes, Remove It"
+  gui_confirm_yes_lore: "<gray>Click to confirm deletion."
+  gui_confirm_no_btn: "<green>Cancel"
+  gui_confirm_no_lore: "<gray>Go back to wolf management."
+
+  # --- GUI Fox List ---
+  gui_fox_list_title: "<dark_gray>Your Foxes - Page %page%"
+  gui_fox_item_name: "<yellow>%name%"
+  gui_fox_item_lore: "<gray>Click to manage this fox."
+
+  # --- GUI Fox Actions ---
+  gui_fox_manage_title: "<dark_gray>Fox Management"
+  gui_fox_info_name: "<yellow>%name%"
+  gui_fox_info_lore_1: "<gray>World: <white>%world%"
+  gui_fox_call_btn: "<yellow>Call Fox"
+  gui_fox_call_lore: "<gray>Teleport to you."
+  fox_not_loaded_use_command: "<red>This fox is not loaded. Please use <yellow>/wolfs foxcall <name></yellow> instead."
+
 # Do not change this manually
 config_version: '${version}'

@@ -107,10 +107,10 @@ public class WolfStatsManager {
         String rankArmor = (String) data.get("rank_armor");
         String variantKey = (String) data.get("variant");
 
-        double rngHealth = (double) data.getOrDefault("stat_health_mult", 1.0);
-        double rngDamage = (double) data.getOrDefault("stat_damage_mult", 1.0);
-        double rngSpeed = (double) data.getOrDefault("stat_speed_mult", 1.0);
-        double rngArmor = (double) data.getOrDefault("stat_armor_flat", 0.0);
+        double rngHealth = ((Number) data.getOrDefault("stat_health_mult", 1.0)).doubleValue();
+        double rngDamage = ((Number) data.getOrDefault("stat_damage_mult", 1.0)).doubleValue();
+        double rngSpeed = ((Number) data.getOrDefault("stat_speed_mult", 1.0)).doubleValue();
+        double rngArmor = ((Number) data.getOrDefault("stat_armor_flat", 0.0)).doubleValue();
 
         double flatHealth = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".health_flat", 0.0);
         double flatDamage = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".damage_flat", 0.0);

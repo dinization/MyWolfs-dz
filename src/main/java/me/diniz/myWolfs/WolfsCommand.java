@@ -51,7 +51,13 @@ public class WolfsCommand implements CommandExecutor {
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         if (!(sender instanceof Player player)) return true;
 
-        String subCommand = args.length > 0 ? args[0].toLowerCase() : "stats";
+        // If no arguments are provided, open the GUI
+        if (args.length == 0) {
+            GUIManager.openMainMenu(player);
+            return true;
+        }
+
+        String subCommand = args[0].toLowerCase();
 
         //region HELP COMMAND
         if (subCommand.equals("help")) {

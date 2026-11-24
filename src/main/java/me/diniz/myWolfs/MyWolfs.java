@@ -1,5 +1,6 @@
 package me.diniz.myWolfs;
 
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
@@ -26,6 +27,9 @@ public final class MyWolfs extends JavaPlugin {
     public static NamespacedKey KEY_STAT_DAMAGE_MULT;
     public static NamespacedKey KEY_STAT_SPEED_MULT;
     public static NamespacedKey KEY_STAT_ARMOR_FLAT;
+    public static NamespacedKey KEY_GUI_ACTION;
+    public static NamespacedKey KEY_GUI_PET_UUID;
+    public static NamespacedKey KEY_GUI_PAGE;
 
 
     private static MyWolfs instance;
@@ -71,6 +75,10 @@ public final class MyWolfs extends JavaPlugin {
         KEY_STAT_DAMAGE_MULT = new NamespacedKey(this, "stat_damage_mult");
         KEY_STAT_SPEED_MULT = new NamespacedKey(this, "stat_speed_mult");
         KEY_STAT_ARMOR_FLAT = new NamespacedKey(this, "stat_armor_flat");
+        KEY_GUI_ACTION = new NamespacedKey(this, "gui_action");
+        KEY_GUI_PET_UUID = new NamespacedKey(this, "gui_pet_uuid");
+        KEY_GUI_PAGE = new NamespacedKey(this, "gui_page");
+
 
 
         // Listeners Reg
@@ -83,6 +91,7 @@ public final class MyWolfs extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new FoxListener(), this);
         getServer().getPluginManager().registerEvents(new DuelListener(), this);
         getServer().getPluginManager().registerEvents(updateChecker, this);
+        getServer().getPluginManager().registerEvents(new GUIListener(), this);
 
         // Command Reg
         this.getCommand("wolfs").setExecutor(new WolfsCommand());
@@ -128,5 +137,16 @@ public final class MyWolfs extends JavaPlugin {
         }
 
         sender.sendMessage(miniMessage.deserialize(message));
+    }
+
+    public Component getConfigComponent(String path, String... replacements) {
+        String message = getConfig().getString("messages." + path, "Message not found.");
+        if (message == null) return Component.empty();
+
+        for (int i = 0; i < replacements.length; i += 2) {
+            message = message.replace(replacements[i], replacements[i + 1]);
+        }
+
+        return miniMessage.deserialize(message);
     }
 }
