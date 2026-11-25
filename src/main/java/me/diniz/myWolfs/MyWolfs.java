@@ -139,9 +139,14 @@ public final class MyWolfs extends JavaPlugin {
         sender.sendMessage(miniMessage.deserialize(message));
     }
 
-    public Component getConfigComponent(String path, String... replacements) {
+    public net.kyori.adventure.text.Component getConfigComponent(String path, String... replacements) {
         String message = getConfig().getString("messages." + path, "Message not found.");
-        if (message == null) return Component.empty();
+        if (message == null) return net.kyori.adventure.text.Component.empty();
+
+        if (replacements.length % 2 != 0) {
+            MyWolfs.getInstance().getLogger().warning("Odd number of replacements passed to getConfigComponent for path: " + path);
+            return miniMessage.deserialize(message);
+        }
 
         for (int i = 0; i < replacements.length; i += 2) {
             message = message.replace(replacements[i], replacements[i + 1]);

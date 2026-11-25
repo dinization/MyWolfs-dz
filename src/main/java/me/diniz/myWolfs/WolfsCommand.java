@@ -709,7 +709,7 @@ public class WolfsCommand implements CommandExecutor {
 
                 // Start the duel
                 pendingDuels.remove(player.getUniqueId());
-                DuelManager.startDuel(challenger, player);
+                DuelManager.prepareDuel(challenger, player);
                 return true;
             }
 

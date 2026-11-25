@@ -1,18 +1,17 @@
 package me.diniz.myWolfs;
 
-import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Fox;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.scoreboard.Scoreboard;
-import org.bukkit.scoreboard.Team;
 import net.kyori.adventure.text.format.NamedTextColor;
 
 import java.util.*;
@@ -36,6 +35,18 @@ public class DuelManager {
         public final List<UUID> ghostSupports = new ArrayList<>();
 
         public final Map<UUID, Double> savedHealth = new HashMap<>();
+
+        // Preparation states
+        public boolean isPreparing = false;
+        public boolean p1Ready = false;
+        public boolean p2Ready = false;
+        public boolean isTimeoutActive = false;
+
+        // GUI References (to update the other player's screen)
+        public int timeoutSeconds = 30;
+        public Inventory p1Inventory;
+        public Inventory p2Inventory;
+
         public boolean isActive = false;
         public boolean isFighting = false;
 
@@ -49,14 +60,13 @@ public class DuelManager {
     //endregion
 
     //region MANAGER STATE
+    public static final Set<UUID> transitioningPlayers = new HashSet<>();
     private static final Map<UUID, DuelSession> activeSessions = new HashMap<>();
     private static final Map<UUID, DuelSession> playerInDuel = new HashMap<>();
     public static final Set<UUID> frozenPlayers = new HashSet<>();
 
     /**
      * Wolf UUID -> set of player UUIDs the wolf must not re-target.
-     * Populated when a duel ends; cleared when the wolf is unloaded,
-     * deleted, or caught by the periodic cleanup task.
      */
     public static final Map<UUID, Set<UUID>> postDuelAggroLock = new HashMap<>();
 
@@ -73,99 +83,214 @@ public class DuelManager {
     }
     //endregion
 
-    //region GLOW TEAMS
-    private static final String TEAM_P1 = "duel_glow_p1_";
-    private static final String TEAM_P2 = "duel_glow_p2_";
-
+    //region PREPARATION & START
     /**
-     * Registers two colored teams and assigns every wolf/support to its owner's team.
-     * Players are intentionally NOT added, so only companion entities glow.
+     * Prepares the duel, selects pets, freezes players, and opens the preview GUI.
      */
-    private static void createGlowTeams(DuelSession session) {
-        Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
-        String suffix = session.player1.toString().substring(0, 8);
-
-        Team t1 = board.getTeam(TEAM_P1 + suffix);
-        if (t1 != null) t1.unregister();
-        t1 = board.registerNewTeam(TEAM_P1 + suffix);
-        t1.color(NamedTextColor.RED);
-
-        Team t2 = board.getTeam(TEAM_P2 + suffix);
-        if (t2 != null) t2.unregister();
-        t2 = board.registerNewTeam(TEAM_P2 + suffix);
-        t2.color(NamedTextColor.BLUE);
-
-        assignGlow(t1, session.player1Wolves);
-        assignGlow(t1, session.player1Supports);
-        assignGlow(t2, session.player2Wolves);
-        assignGlow(t2, session.player2Supports);
-    }
-
-    private static void assignGlow(Team team, List<UUID> entities) {
-        for (UUID uuid : entities) {
-            if (Bukkit.getEntity(uuid) instanceof LivingEntity living && living.isValid()) {
-                team.addEntry(living.getUniqueId().toString());
-                living.setGlowing(true);
-            }
-        }
-    }
-
-    private static void cleanupGlowTeams(DuelSession session) {
-        Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
-        String suffix = session.player1.toString().substring(0, 8);
-
-        Team t1 = board.getTeam(TEAM_P1 + suffix);
-        if (t1 != null) t1.unregister();
-        Team t2 = board.getTeam(TEAM_P2 + suffix);
-        if (t2 != null) t2.unregister();
-
-        // Clear glow from every entity that may have participated (alive, ghost, or support).
-        Set<UUID> all = new HashSet<>();
-        all.addAll(session.player1Wolves);
-        all.addAll(session.player2Wolves);
-        all.addAll(session.ghostWolves);
-        all.addAll(session.player1Supports);
-        all.addAll(session.player2Supports);
-        all.addAll(session.ghostSupports);
-
-        for (UUID uuid : all) {
-            if (Bukkit.getEntity(uuid) instanceof LivingEntity living) {
-                living.setGlowing(false);
-            }
-        }
-    }
-    //endregion
-
-    //region START DUEL
-    public static void startDuel(Player p1, Player p2) {
+    public static void prepareDuel(Player p1, Player p2) {
         DuelSession session = new DuelSession(p1, p2);
         session.isActive = true;
+        session.isPreparing = true;
 
         activeSessions.put(p1.getUniqueId(), session);
         playerInDuel.put(p1.getUniqueId(), session);
         playerInDuel.put(p2.getUniqueId(), session);
 
-        frozenPlayers.add(p1.getUniqueId());
-        p1.setWalkSpeed(0f);
-        p1.setFlySpeed(0f);
-        frozenPlayers.add(p2.getUniqueId());
-        p2.setWalkSpeed(0f);
-        p2.setFlySpeed(0f);
+        freezePlayer(p1);
+        freezePlayer(p2);
 
         int maxWolves = MyWolfs.getInstance().getConfig().getInt("settings.max_duel_wolves", 3);
 
         selectWolves(p1, maxWolves, session, session.player1Wolves);
         selectSupports(p1, session, session.player1Supports);
-
         selectWolves(p2, maxWolves, session, session.player2Wolves);
         selectSupports(p2, session, session.player2Supports);
 
-        // Color-coded glow so each side can tell whose companions are whose.
+        // Open GUIs
+        GUIManager.openDuelPreview(p1, session);
+        GUIManager.openDuelPreview(p2, session);
+    }
+
+    private static void freezePlayer(Player player) {
+        frozenPlayers.add(player.getUniqueId());
+        player.setWalkSpeed(0f);
+        player.setFlySpeed(0f);
+    }
+
+    private static void unfreezePlayer(Player player) {
+        frozenPlayers.remove(player.getUniqueId());
+        player.setWalkSpeed(0.2f);
+        player.setFlySpeed(0.1f);
+    }
+
+    public static void setTransitioning(UUID playerUUID) {
+        transitioningPlayers.add(playerUUID);
+        // Remove after 2 ticks (100ms) to ensure the InventoryCloseEvent has passed
+        Bukkit.getScheduler().runTaskLater(MyWolfs.getInstance(), () -> transitioningPlayers.remove(playerUUID), 2L);
+    }
+
+    public static boolean isTransitioning(UUID playerUUID) {
+        return transitioningPlayers.contains(playerUUID);
+    }
+    //endregion
+
+    //region READY LOGIC & TIMERS
+    public static void setPlayerReady(Player player) {
+        DuelSession session = getSession(player);
+        if (session == null || !session.isPreparing) return;
+
+        boolean isP1 = session.player1.equals(player.getUniqueId());
+
+        if (isP1 && !session.p1Ready) {
+            session.p1Ready = true;
+            // Open Summary for P1
+            GUIManager.openDuelSummary(player, session);
+            // Update P2's preview to show P1 is ready
+            updatePreview(session.player2, session);
+            startTimeoutIfNecessary(session);
+        } else if (!isP1 && !session.p2Ready) {
+            session.p2Ready = true;
+            // Open Summary for P2
+            GUIManager.openDuelSummary(player, session);
+            // Update P1's preview to show P2 is ready
+            updatePreview(session.player1, session);
+            startTimeoutIfNecessary(session);
+        }
+
+        if (session.p1Ready && session.p2Ready) {
+            session.isPreparing = false;
+            if (session.isTimeoutActive) session.isTimeoutActive = false;
+            startFinalCountdown(session);
+        }
+    }
+
+    private static void updatePreview(UUID targetUUID, DuelSession session) {
+        Player target = Bukkit.getPlayer(targetUUID);
+        if (target != null) {
+            // Only update if they are still in the preview phase (not ready yet)
+            boolean isReady = session.player1.equals(targetUUID) ? session.p1Ready : session.p2Ready;
+            if (!isReady && session.isPreparing) {
+                // Refresh their screen to show the green panes
+                GUIManager.openDuelPreview(target, session);
+            }
+        }
+    }
+
+    private static void startTimeoutIfNecessary(DuelSession session) {
+        if (session.isTimeoutActive) return;
+        session.isTimeoutActive = true;
+        session.timeoutSeconds = 30; // Reset counter
+
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (!session.isPreparing || !session.isActive) {
+                    session.isTimeoutActive = false;
+                    cancel();
+                    return;
+                }
+
+                if (session.timeoutSeconds <= 0) {
+                    // Force ready
+                    if (!session.p1Ready) session.p1Ready = true;
+                    if (!session.p2Ready) session.p2Ready = true;
+
+                    session.isPreparing = false;
+                    startFinalCountdown(session);
+                    cancel();
+                    return;
+                }
+
+                // Update GUI titles every second
+                Player p1 = Bukkit.getPlayer(session.player1);
+                Player p2 = Bukkit.getPlayer(session.player2);
+
+                if (p1 != null && !session.p1Ready) {
+
+                    updatePlayerTitle(p1, session);
+                }
+                if (p2 != null && !session.p2Ready) {
+                    updatePlayerTitle(p2, session);
+                }
+
+                if (session.timeoutSeconds == 10) {
+                    if (p1 != null && !session.p1Ready) MyWolfs.getInstance().sendConfigMessage(p1, "duel_timeout_warning");
+                    if (p2 != null && !session.p2Ready) MyWolfs.getInstance().sendConfigMessage(p2, "duel_timeout_warning");
+                }
+
+                session.timeoutSeconds--;
+            }
+        }.runTaskTimer(MyWolfs.getInstance(), 0L, 20L);
+    }
+
+    private static void startFinalCountdown(DuelSession session) {
+        Player p1 = Bukkit.getPlayer(session.player1);
+        Player p2 = Bukkit.getPlayer(session.player2);
+
+        // Force open the Summary GUI for both
+        if (p1 != null) GUIManager.openDuelSummary(p1, session);
+        if (p2 != null) GUIManager.openDuelSummary(p2, session);
+
+        new BukkitRunnable() {
+            int timeLeft = 5;
+            @Override
+            public void run() {
+                if (!session.isActive) {
+                    cancel();
+                    return;
+                }
+
+                if (timeLeft <= 0) {
+                    // Close GUIs
+                    if (p1 != null) p1.closeInventory();
+                    if (p2 != null) p2.closeInventory();
+
+                    // Unfreeze
+                    if (p1 != null) unfreezePlayer(p1);
+                    if (p2 != null) unfreezePlayer(p2);
+
+                    // Start Combat Logic
+                    startCombat(session);
+                    cancel();
+                    return;
+                }
+
+                // Update title (to show countdown)
+                if (p1 != null) GUIManager.openDuelSummary(p1, session);
+                if (p2 != null) GUIManager.openDuelSummary(p2, session);
+
+                timeLeft--;
+            }
+        }.runTaskTimer(MyWolfs.getInstance(), 0L, 20L);
+    }
+
+    public static void cancelPreparation(DuelSession session, String reason) {
+        if (!session.isActive) return;
+        session.isActive = false;
+        session.isPreparing = false;
+
+        Player p1 = Bukkit.getPlayer(session.player1);
+        Player p2 = Bukkit.getPlayer(session.player2);
+
+        if (p1 != null) {
+            p1.closeInventory();
+            unfreezePlayer(p1);
+            MyWolfs.getInstance().sendConfigMessage(p1, reason);
+            playerInDuel.remove(session.player1);
+        }
+        if (p2 != null) {
+            p2.closeInventory();
+            unfreezePlayer(p2);
+            MyWolfs.getInstance().sendConfigMessage(p2, reason);
+            playerInDuel.remove(session.player2);
+        }
+    }
+    //endregion
+
+    //region COMBAT LOGIC
+    public static void startCombat(DuelSession session) {
+        session.isFighting = true;
         createGlowTeams(session);
-
-        int prepTime = MyWolfs.getInstance().getConfig().getInt("settings.duel_preparation_seconds", 5);
-        startCountdown(session, prepTime);
-
         for (UUID uuid : session.player1Wolves) {
             Wolf w = (Wolf) Bukkit.getEntity(uuid);
             if (w != null) WolfModeManager.setMode(w, WolfModeManager.Mode.AGGRESSIVE);
@@ -174,22 +299,8 @@ public class DuelManager {
             Wolf w = (Wolf) Bukkit.getEntity(uuid);
             if (w != null) WolfModeManager.setMode(w, WolfModeManager.Mode.AGGRESSIVE);
         }
+
         startCombatTask(session);
-    }
-
-    private static void selectSupports(Player player, DuelSession session, List<UUID> targetList) {
-        double searchRadius = MyWolfs.getInstance().getConfig().getInt("settings.duel_wolf_search_radius", 30);
-        double radiusSquared = searchRadius * searchRadius;
-
-        for (Fox fox : player.getWorld().getEntitiesByClass(Fox.class)) {
-            String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
-            if (player.getUniqueId().toString().equals(ownerUUID)) {
-                if (fox.getLocation().distanceSquared(player.getLocation()) <= radiusSquared) {
-                    targetList.add(fox.getUniqueId());
-                    session.savedHealth.put(fox.getUniqueId(), fox.getHealth());
-                }
-            }
-        }
     }
 
     public static void startCombatTask(DuelSession session) {
@@ -300,6 +411,32 @@ public class DuelManager {
         }
     }
 
+    private static void sendToLimbo(LivingEntity entity) {
+        entity.setGravity(false);
+        if (entity instanceof Wolf wolf) wolf.setSitting(true);
+        if (entity instanceof Fox fox) fox.setSitting(true);
+
+        Location loc = new Location(entity.getWorld(), entity.getX(), 250, entity.getZ());
+        entity.teleport(loc);
+        entity.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 0, false, false));
+        loc.getChunk().addPluginChunkTicket(MyWolfs.getInstance());
+    }
+
+    private static void selectSupports(Player player, DuelSession session, List<UUID> targetList) {
+        double searchRadius = MyWolfs.getInstance().getConfig().getInt("settings.duel_wolf_search_radius", 30);
+        double radiusSquared = searchRadius * searchRadius;
+
+        for (Fox fox : player.getWorld().getEntitiesByClass(Fox.class)) {
+            String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
+            if (player.getUniqueId().toString().equals(ownerUUID)) {
+                if (fox.getLocation().distanceSquared(player.getLocation()) <= radiusSquared) {
+                    targetList.add(fox.getUniqueId());
+                    session.savedHealth.put(fox.getUniqueId(), fox.getHealth());
+                }
+            }
+        }
+    }
+
     private static void selectWolves(Player player, int maxWolves, DuelSession session, List<UUID> targetList) {
         List<Wolf> wolves = new ArrayList<>();
         double searchRadius = MyWolfs.getInstance().getConfig().getInt("settings.duel_wolf_search_radius", 30);
@@ -321,56 +458,11 @@ public class DuelManager {
                 targetList.add(wolf.getUniqueId());
             } else {
                 session.ghostWolves.add(wolf.getUniqueId());
-                sendToLimbo(wolf);
+                // Wait, in the preparation phase, we don't send to limbo yet.
+                // We only send to limbo if the duel actually starts.
+                // Let's just mark them as ghosts, and we will send them to limbo in startCombat.
             }
         }
-    }
-
-    private static void sendToLimbo(LivingEntity entity) {
-        entity.setGravity(false);
-        if (entity instanceof Wolf wolf) wolf.setSitting(true);
-        if (entity instanceof Fox fox) fox.setSitting(true);
-
-        Location loc = new Location(entity.getWorld(), entity.getX(), 250, entity.getZ());
-        entity.teleport(loc);
-        entity.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 0, false, false));
-        loc.getChunk().addPluginChunkTicket(MyWolfs.getInstance());
-    }
-    //endregion
-
-    //region COUNTDOWN
-    private static void startCountdown(DuelSession session, int seconds) {
-        new BukkitRunnable() {
-            int timeLeft = seconds;
-            @Override
-            public void run() {
-                Player p1 = Bukkit.getPlayer(session.player1);
-                Player p2 = Bukkit.getPlayer(session.player2);
-
-                if (p1 == null || p2 == null || !session.isActive) {
-                    cancel();
-                    return;
-                }
-
-                if (timeLeft <= 0) {
-                    frozenPlayers.remove(p1.getUniqueId());
-                    p1.setWalkSpeed(0.2f);
-                    p1.setFlySpeed(0.1f);
-                    frozenPlayers.remove(p2.getUniqueId());
-                    p2.setWalkSpeed(0.2f);
-                    p2.setFlySpeed(0.1f);
-                    session.isFighting = true;
-                    MyWolfs.getInstance().sendConfigMessage(p1, "duel_go");
-                    MyWolfs.getInstance().sendConfigMessage(p2, "duel_go");
-                    cancel();
-                    return;
-                }
-
-                MyWolfs.getInstance().sendConfigMessage(p1, "duel_countdown", "%time%", String.valueOf(timeLeft));
-                MyWolfs.getInstance().sendConfigMessage(p2, "duel_countdown", "%time%", String.valueOf(timeLeft));
-                timeLeft--;
-            }
-        }.runTaskTimer(MyWolfs.getInstance(), 0L, 20L);
     }
     //endregion
 
@@ -378,11 +470,7 @@ public class DuelManager {
     public static void endDuel(DuelSession session, Player winner, String endReason, String... extraReplacements) {
         if (session == null || !session.isActive) return;
         session.isActive = false;
-
-        // Drop glow immediately so the visual effect stops the moment the duel ends.
         cleanupGlowTeams(session);
-
-        clearWolfTargets(session);
 
         Player p1 = Bukkit.getPlayer(session.player1);
         Player p2 = Bukkit.getPlayer(session.player2);
@@ -484,7 +572,6 @@ public class DuelManager {
                 }
 
                 if (pet instanceof Wolf wolf && wolf.getOwner() instanceof Player owner && owner.isOnline()) {
-                    // Lock this wolf against both duel participants to prevent vanilla aggro from resurfacing.
                     Set<UUID> lockedPlayers = new HashSet<>();
                     lockedPlayers.add(session.player1);
                     lockedPlayers.add(session.player2);
@@ -493,7 +580,6 @@ public class DuelManager {
                     wolf.setAngry(false);
                     wolf.setTarget(null);
                     wolf.teleport(owner.getLocation());
-                    // Wolves return standing (no setSitting(true)).
                 } else if (pet instanceof Fox fox) {
                     String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
                     if (ownerUUID != null) {
@@ -536,18 +622,97 @@ public class DuelManager {
     //endregion
 
     //region AGGRO LOCK CLEANUP
-    /**
-     * Periodic sweep that drops lock entries for wolves whose entity no longer
-     * exists (chunk unloaded, admin removal, death). The listener covers the
-     * chunk-unload path; this task catches the residual cases.
-     */
     public static void startAggroLockCleanupTask() {
         Bukkit.getScheduler().runTaskTimer(MyWolfs.getInstance(), () -> {
             postDuelAggroLock.entrySet().removeIf(entry -> {
                 org.bukkit.entity.Entity entity = Bukkit.getEntity(entry.getKey());
                 return entity == null || !entity.isValid();
             });
-        }, 1200L, 1200L); // every 60 seconds
+        }, 1200L, 1200L);
+    }
+    //endregion
+
+    //region GLOW TEAMS
+    private static final String TEAM_P1 = "duel_glow_p1_";
+    private static final String TEAM_P2 = "duel_glow_p2_";
+
+    private static void createGlowTeams(DuelSession session) {
+        org.bukkit.scoreboard.Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
+        String suffix = session.player1.toString().substring(0, 8);
+
+        org.bukkit.scoreboard.Team t1 = board.getTeam(TEAM_P1 + suffix);
+        if (t1 != null) t1.unregister();
+        t1 = board.registerNewTeam(TEAM_P1 + suffix);
+        t1.color(NamedTextColor.RED);
+
+        org.bukkit.scoreboard.Team t2 = board.getTeam(TEAM_P2 + suffix);
+        if (t2 != null) t2.unregister();
+        t2 = board.registerNewTeam(TEAM_P2 + suffix);
+        t2.color(NamedTextColor.BLUE);
+
+        assignGlow(t1, session.player1Wolves);
+        assignGlow(t1, session.player1Supports);
+        assignGlow(t2, session.player2Wolves);
+        assignGlow(t2, session.player2Supports);
+    }
+
+    private static void assignGlow(org.bukkit.scoreboard.Team team, List<UUID> entities) {
+        for (UUID uuid : entities) {
+            if (Bukkit.getEntity(uuid) instanceof LivingEntity living && living.isValid()) {
+                team.addEntry(living.getUniqueId().toString());
+                living.setGlowing(true);
+            }
+        }
+    }
+
+    private static void cleanupGlowTeams(DuelSession session) {
+        org.bukkit.scoreboard.Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
+        String suffix = session.player1.toString().substring(0, 8);
+
+        org.bukkit.scoreboard.Team t1 = board.getTeam(TEAM_P1 + suffix);
+        if (t1 != null) t1.unregister();
+        org.bukkit.scoreboard.Team t2 = board.getTeam(TEAM_P2 + suffix);
+        if (t2 != null) t2.unregister();
+
+        Set<UUID> all = new HashSet<>();
+        all.addAll(session.player1Wolves);
+        all.addAll(session.player2Wolves);
+        all.addAll(session.ghostWolves);
+        all.addAll(session.player1Supports);
+        all.addAll(session.player2Supports);
+        all.addAll(session.ghostSupports);
+
+        for (UUID uuid : all) {
+            if (Bukkit.getEntity(uuid) instanceof LivingEntity living) {
+                living.setGlowing(false);
+            }
+        }
+    }
+    //endregion
+
+    //region HELPER METHODS
+    @SuppressWarnings("deprecation")
+    private static void updatePlayerTitle(Player player, DuelSession session) {
+        if (player.getOpenInventory().getTopInventory().getHolder() instanceof MyWolfsHolder holder) {
+            String type = holder.getGuiType();
+            boolean isP1 = session.player1.equals(player.getUniqueId());
+            UUID opponentUUID = isP1 ? session.player2 : session.player1;
+            Player opponent = Bukkit.getPlayer(opponentUUID);
+            String opponentName = opponent != null ? opponent.getName() : "Unknown";
+
+            Component newTitle = null;
+            if (type.equals("duel_preview")) {
+                newTitle = MyWolfs.getInstance().getConfigComponent("gui_duel_timeout_title",
+                        "%opponent%", opponentName, "%time%", String.valueOf(session.timeoutSeconds));
+            } else if (type.equals("duel_wolf_list") || type.equals("duel_fox_list")) {
+                newTitle = MyWolfs.getInstance().getConfigComponent("gui_duel_list_timeout_title",
+                        "%opponent%", opponentName, "%time%", String.valueOf(session.timeoutSeconds));
+            }
+
+            if (newTitle != null) {
+                player.getOpenInventory().setTitle(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(newTitle));
+            }
+        }
     }
     //endregion
 }

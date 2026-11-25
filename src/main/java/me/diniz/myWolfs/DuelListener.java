@@ -9,6 +9,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -167,8 +168,47 @@ public class DuelListener implements Listener {
 
         DuelManager.DuelSession session = DuelManager.getSession(player);
         if (session != null) {
-            Player opponent = Bukkit.getPlayer(session.player1.equals(player.getUniqueId()) ? session.player2 : session.player1);
-            DuelManager.endDuel(session, opponent, "duel_ended_disconnect");
+            // If the duel is still in the preparation phase (GUIs open), just cancel it
+            if (session.isPreparing) {
+                DuelManager.cancelPreparation(session, "duel_ended_disconnect");
+            } else {
+                // If the combat has started, end the duel normally
+                Player opponent = Bukkit.getPlayer(session.player1.equals(player.getUniqueId()) ? session.player2 : session.player1);
+                DuelManager.endDuel(session, opponent, "duel_ended_disconnect");
+            }
+        }
+    }
+    //endregion
+
+    //region GUI CLOSE HANDLING
+    @EventHandler
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player player)) return;
+
+        if (!(event.getInventory().getHolder() instanceof MyWolfsHolder holder)) return;
+
+        String type = holder.getGuiType();
+        if (type.startsWith("duel_")) {
+            DuelManager.DuelSession session = DuelManager.getSession(player);
+
+            if (session != null && session.isPreparing) {
+                // Check if this is an intentional transition (the 2-tick flag)
+                if (DuelManager.isTransitioning(player.getUniqueId())) {
+                    return;
+                }
+
+                // Check if the player is opening another duel screen immediately
+                // (Bukkit opens the new inventory before the close event is finalized)
+                Bukkit.getScheduler().runTaskLater(MyWolfs.getInstance(), () -> {
+                    if (session.isPreparing && session.isActive) {
+                        // If they don't have a new inventory open, cancel the duel
+                        if (!(player.getOpenInventory().getTopInventory().getHolder() instanceof MyWolfsHolder nextHolder)
+                                || !nextHolder.getGuiType().startsWith("duel_")) {
+                            DuelManager.cancelPreparation(session, "duel_preparation_cancelled");
+                        }
+                    }
+                }, 1L);
+            }
         }
     }
     //endregion

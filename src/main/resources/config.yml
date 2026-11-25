@@ -106,9 +106,11 @@ settings:
 
 # --- RPG STATS SYSTEM ---
 rpg_stats_system:
-  # Margin of individual variation (RNG) for vanilla stats.
+  # Margin of individual variation (RNG) for health and damage.
   # 0.20 means the vanilla base can roll between -20% and +20%.
   global_variance: 0.20
+  # Margin for Speed (smaller because speed is very sensitive).
+  speed_variance: 0.05
 
   # Absolute variation for Armor RNG.
   armor_variance: 1.0
@@ -310,6 +312,7 @@ messages:
   duel_ended_winner: "<gold><bold>DUEL OVER!</bold></gold> <green>%winner% has won the duel!"
   duel_ended_timeout: "<gold><bold>DUEL OVER!</bold></gold> <yellow>Time limit reached! It's a draw."
   duel_ended_forfeit: "<gold><bold>DUEL OVER!</bold></gold> <red>%forfeiter% has forfeited. %winner% wins!"
+  duel_preparation_cancelled: "<yellow>The duel was cancelled during preparation."
   duel_ended_disconnect: "<gold><bold>DUEL OVER!</bold></gold> <red>%loser% disconnected. %winner% wins!"
   duel_teleport_warning: "<yellow>Teleporting back to your original position in 4 seconds..."
   duel_command_blocked: "<red>You cannot use commands during a duel! Type /wolfs duel forfeit to give up."
@@ -448,6 +451,38 @@ messages:
   gui_fox_call_btn: "<yellow>Call Fox"
   gui_fox_call_lore: "<gray>Teleport to you."
   fox_not_loaded_use_command: "<red>This fox is not loaded. Please use <yellow>/wolfs foxcall <name></yellow> instead."
+
+  # --- GUI Duel ---
+  gui_duel_preview_title: "<dark_gray>Duel Preview: vs %opponent%"
+  gui_duel_summary_title: "<dark_gray>Duel Starting..."
+  gui_duel_wolves_btn: "<yellow>Opponent's Wolves"
+  gui_duel_wolves_lore: "<gray>Fighting: <white>%count%"
+  gui_duel_foxes_btn: "<yellow>Opponent's Foxes"
+  gui_duel_foxes_lore: "<gray>Fighting: <white>%count%"
+  gui_duel_my_wolves: "<yellow>Your Wolves: %count%"
+  gui_duel_my_foxes: "<yellow>Your Foxes: %count%"
+  gui_duel_status_ready: "<green>Status: Ready"
+  gui_duel_status_waiting: "<yellow>Status: Waiting..."
+  gui_duel_ready_btn: "<green>Ready"
+  gui_duel_ready_lore: "<gray>Click when you are ready to fight."
+  gui_duel_cancel_btn: "<red>Cancel"
+  gui_duel_cancel_lore: "<gray>Cancel the duel and unfreeze."
+  gui_duel_timer: "<yellow>Starting Soon"
+  gui_duel_timer_lore: "<gray>Prepare yourself..."
+  gui_duel_wolf_list_title: "<dark_gray>%opponent%'s Wolves (Page %page%)"
+  gui_duel_fox_list_title: "<dark_gray>%opponent%'s Foxes (Page %page%)"
+  gui_duel_pet_lore: "<gray>ID: %name%"
+  gui_duel_back_btn: "<red>Back"
+  duel_timeout_warning: "<red>You have 10 seconds to ready up before the duel starts automatically!"
+  gui_duel_timeout_title: "<dark_red>Duel starting in %time%s..."
+  gui_duel_list_timeout_title: "<dark_red>%opponent%'s Pets - Starts in %time%s"
+
+  # --- GUI Duel Pet Lists ---
+  gui_duel_wolf_item_name: "<yellow>%name% <gray>(Lv.%level%)"
+  gui_duel_wolf_item_lore: "<gray>Variant: <white>%variant%"
+
+  gui_duel_fox_item_name: "<yellow>%name%"
+  gui_duel_fox_item_lore: "<gray>Support Pet"
 
 # Do not change this manually
 config_version: '${version}'

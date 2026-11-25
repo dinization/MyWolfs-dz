@@ -111,11 +111,12 @@ public class DomesticationListener implements Listener {
         Random rng = new Random();
 
         double globalVariance = config.getDouble("rpg_stats_system.global_variance", 0.20);
+        double speedVariance = config.getDouble("rpg_stats_system.speed_variance", 0.05);
         double armorVariance = config.getDouble("rpg_stats_system.armor_variance", 1.0);
 
         double rngHealth = 1.0 + (rng.nextDouble() * 2 - 1) * globalVariance;
         double rngDamage = 1.0 + (rng.nextDouble() * 2 - 1) * globalVariance;
-        double rngSpeed = 1.0 + (rng.nextDouble() * 2 - 1) * globalVariance;
+        double rngSpeed = 1.0 + (rng.nextDouble() * 2 - 1) * speedVariance;
         double rngArmor = rng.nextDouble() * armorVariance;
 
         pdc.set(MyWolfs.KEY_STAT_HEALTH_MULT, PersistentDataType.DOUBLE, rngHealth);

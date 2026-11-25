@@ -70,6 +70,14 @@ public class GUIListener implements Listener {
                     GUIManager.openWolfList(player, targetPage);
                 } else if (holder.getGuiType().equals("fox_list")) {
                     GUIManager.openFoxList(player, targetPage);
+                } else if (holder.getGuiType().equals("duel_wolf_list") ||
+                        holder.getGuiType().equals("duel_fox_list")) {
+                    DuelManager.setTransitioning(player.getUniqueId());
+                    DuelManager.DuelSession session = DuelManager.getSession(player);
+                    if (session != null) {
+                        boolean isWolves = holder.getGuiType().equals("duel_wolf_list");
+                        GUIManager.openDuelPetList(player, session, isWolves, targetPage);
+                    }
                 }
             }
             return;
@@ -175,6 +183,46 @@ public class GUIListener implements Listener {
                     player.closeInventory();
                     Bukkit.dispatchCommand(player, "wolfs foxcall " + foxName);
                 }
+            }
+            return;
+        }
+        //endregion
+
+        //region DUEL PREVIEW ACTIONS
+        if (action.equals("duel_ready")) {
+            DuelManager.setTransitioning(player.getUniqueId());
+            DuelManager.setPlayerReady(player);
+            return;
+        }
+        if (action.equals("duel_cancel")) {
+            DuelManager.DuelSession session = DuelManager.getSession(player);
+            if (session != null) {
+                DuelManager.setTransitioning(player.getUniqueId());
+                DuelManager.cancelPreparation(session, "duel_preparation_cancelled");
+            }
+            return;
+        }
+        if (action.equals("duel_view_wolves")) {
+            DuelManager.DuelSession session = DuelManager.getSession(player);
+            if (session != null) {
+                DuelManager.setTransitioning(player.getUniqueId());
+                GUIManager.openDuelPetList(player, session, true, 0);
+            }
+            return;
+        }
+        if (action.equals("duel_view_foxes")) {
+            DuelManager.DuelSession session = DuelManager.getSession(player);
+            if (session != null) {
+                DuelManager.setTransitioning(player.getUniqueId());
+                GUIManager.openDuelPetList(player, session, false, 0);
+            }
+            return;
+        }
+        if (action.equals("duel_back")) {
+            DuelManager.DuelSession session = DuelManager.getSession(player);
+            if (session != null) {
+                DuelManager.setTransitioning(player.getUniqueId());
+                GUIManager.openDuelPreview(player, session);
             }
             return;
         }

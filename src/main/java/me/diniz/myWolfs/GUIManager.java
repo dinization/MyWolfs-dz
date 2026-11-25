@@ -8,6 +8,12 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Fox;
+import org.bukkit.entity.Wolf;
+import org.bukkit.inventory.meta.SkullMeta;
+import java.util.UUID;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -292,6 +298,257 @@ public class GUIManager {
     }
     //endregion
 
+    //region DUEL PREVIEW
+    public static void openDuelPreview(Player player, DuelManager.DuelSession session) {
+        boolean isP1 = session.player1.equals(player.getUniqueId());
+        UUID opponentUUID = isP1 ? session.player2 : session.player1;
+        Player opponent = Bukkit.getPlayer(opponentUUID);
+        String opponentName = opponent != null ? opponent.getName() : "Unknown";
+
+        // Check status
+        boolean isOpponentReady = isP1 ? session.p2Ready : session.p1Ready;
+        // Check if timeout is active to change the title
+        String titlePath = session.isTimeoutActive ? "gui_duel_timeout_title" : "gui_duel_preview_title";
+
+        Component title;
+        if (session.isTimeoutActive) {
+            title = MyWolfs.getInstance().getConfigComponent(titlePath, "%opponent%", opponentName, "%time%", String.valueOf(session.timeoutSeconds));
+        } else {
+            title = MyWolfs.getInstance().getConfigComponent(titlePath, "%opponent%", opponentName);
+        }
+
+        Inventory inv = Bukkit.createInventory(new MyWolfsHolder("duel_preview"), 54, title);
+
+        // Store inventory reference
+        if (isP1) session.p1Inventory = inv;
+        else session.p2Inventory = inv;
+
+        // Opponent Head
+        ItemStack head = getPlayerHead(opponentUUID, opponentName);
+        inv.setItem(22, head);
+
+        // Glass Panes around the head
+        Material glassColor = isOpponentReady ? Material.GREEN_STAINED_GLASS_PANE : Material.YELLOW_STAINED_GLASS_PANE;
+        String glassName = isOpponentReady ? "gui_duel_status_ready" : "gui_duel_status_waiting";
+
+        ItemStack pane = new ItemStack(glassColor);
+        ItemMeta paneMeta = pane.getItemMeta();
+        paneMeta.displayName(MyWolfs.getInstance().getConfigComponent(glassName));
+        pane.setItemMeta(paneMeta);
+
+        // 8 panes around slot 22
+        int[] paneSlots = {12, 13, 14, 21, 23, 30, 31, 32};
+        for (int slot : paneSlots) {
+            inv.setItem(slot, pane);
+        }
+
+        // Pet Buttons (Wolves & Foxes)
+        List<UUID> oppWolves = isP1 ? session.player2Wolves : session.player1Wolves;
+        List<UUID> oppSupports = isP1 ? session.player2Supports : session.player1Supports;
+
+        ItemStack wolvesBtn = createItem(Material.WOLF_SPAWN_EGG, "gui_duel_wolves_btn", "gui_duel_wolves_lore",
+                "%count%", String.valueOf(oppWolves.size()));
+        setGuiAction(wolvesBtn, "duel_view_wolves");
+        inv.setItem(38, wolvesBtn);
+
+        ItemStack foxesBtn = createItem(Material.FOX_SPAWN_EGG, "gui_duel_foxes_btn", "gui_duel_foxes_lore",
+                "%count%", String.valueOf(oppSupports.size()));
+        setGuiAction(foxesBtn, "duel_view_foxes");
+        inv.setItem(42, foxesBtn);
+
+        // Ready & Cancel Buttons
+        ItemStack readyBtn = createItem(Material.GREEN_CONCRETE, "gui_duel_ready_btn", "gui_duel_ready_lore");
+        setGuiAction(readyBtn, "duel_ready");
+        inv.setItem(45, readyBtn);
+
+        ItemStack cancelBtn = createItem(Material.RED_CONCRETE, "gui_duel_cancel_btn", "gui_duel_cancel_lore");
+        setGuiAction(cancelBtn, "duel_cancel");
+        inv.setItem(53, cancelBtn);
+
+        player.openInventory(inv);
+    }
+    //endregion
+
+    //region DUEL SUMMARY (Post-Ready)
+    public static void openDuelSummary(Player player, DuelManager.DuelSession session) {
+        boolean isP1 = session.player1.equals(player.getUniqueId());
+        UUID opponentUUID = isP1 ? session.player2 : session.player1;
+        Player opponent = Bukkit.getPlayer(opponentUUID);
+        String opponentName = opponent != null ? opponent.getName() : "Unknown";
+
+        Component title = MyWolfs.getInstance().getConfigComponent("gui_duel_summary_title", "%opponent%", opponentName);
+        Inventory inv = Bukkit.createInventory(new MyWolfsHolder("duel_summary"), 54, title);
+
+        // Opponent Head
+        ItemStack head = getPlayerHead(opponentUUID, opponentName);
+        inv.setItem(22, head);
+
+        // Pane (Always Green here)
+        ItemStack pane = createItem(Material.GREEN_STAINED_GLASS_PANE, "gui_duel_status_ready", null);
+        int[] paneSlots = {12, 13, 14, 21, 23, 30, 31, 32};
+        for (int slot : paneSlots) {
+            inv.setItem(slot, pane);
+        }
+
+        // Show both teams (Simplified)
+        List<UUID> oppWolves = isP1 ? session.player2Wolves : session.player1Wolves;
+        List<UUID> myWolves = isP1 ? session.player1Wolves : session.player2Wolves;
+        List<UUID> oppSupports = isP1 ? session.player2Supports : session.player1Supports;
+        List<UUID> mySupports = isP1 ? session.player1Supports : session.player2Supports;
+
+        ItemStack oppWolvesBtn = createItem(Material.WOLF_SPAWN_EGG, "gui_duel_wolves_btn", "gui_duel_wolves_lore", "%count%", String.valueOf(oppWolves.size()));
+        inv.setItem(38, oppWolvesBtn);
+
+        ItemStack oppFoxesBtn = createItem(Material.FOX_SPAWN_EGG, "gui_duel_foxes_btn", "gui_duel_foxes_lore", "%count%", String.valueOf(oppSupports.size()));
+        inv.setItem(42, oppFoxesBtn);
+
+        ItemStack myWolvesBtn = createItem(Material.WOLF_SPAWN_EGG, "gui_duel_my_wolves", null, "%count%", String.valueOf(myWolves.size()));
+        inv.setItem(39, myWolvesBtn);
+
+        ItemStack myFoxesBtn = createItem(Material.FOX_SPAWN_EGG, "gui_duel_my_foxes", null, "%count%", String.valueOf(mySupports.size()));
+        inv.setItem(41, myFoxesBtn);
+
+        // Clock
+        ItemStack clock = createItem(Material.CLOCK, "gui_duel_timer", "gui_duel_timer_lore");
+        inv.setItem(49, clock);
+
+        player.openInventory(inv);
+    }
+    //endregion
+
+    //region DUEL PET LISTS
+    public static void openDuelPetList(Player player, DuelManager.DuelSession session, boolean isWolves, int page) {
+        boolean isP1 = session.player1.equals(player.getUniqueId());
+        UUID opponentUUID = isP1 ? session.player2 : session.player1;
+        Player opponent = Bukkit.getPlayer(opponentUUID);
+        String opponentName = opponent != null ? opponent.getName() : "Unknown";
+
+        String titlePath = isWolves ? "gui_duel_wolf_list_title" : "gui_duel_fox_list_title";
+        Component title;
+
+        if (session.isTimeoutActive) {
+            // Use the timeout title logic
+            title = MyWolfs.getInstance().getConfigComponent("gui_duel_list_timeout_title",
+                    "%opponent%", opponentName, "%time%", String.valueOf(session.timeoutSeconds));
+        } else {
+            title = MyWolfs.getInstance().getConfigComponent(titlePath, "%opponent%", opponentName, "%page%", String.valueOf(page + 1));
+        }
+
+        String holderType = isWolves ? "duel_wolf_list" : "duel_fox_list";
+        Inventory inv = Bukkit.createInventory(new MyWolfsHolder(holderType, page), 54, title);
+
+        List<UUID> pets = isWolves ? (isP1 ? session.player2Wolves : session.player1Wolves)
+                : (isP1 ? session.player2Supports : session.player1Supports);
+
+        int itemsPerPage = 27; // 3 rows
+        int startIndex = page * itemsPerPage;
+        int endIndex = Math.min(startIndex + itemsPerPage, pets.size());
+
+        int slot = 0;
+        for (int i = startIndex; i < endIndex; i++) {
+            UUID petUUID = pets.get(i);
+            // Skip ghost pets
+            if (session.ghostWolves.contains(petUUID) || session.ghostSupports.contains(petUUID)) continue;
+
+            ItemStack petItem = null;
+
+            if (isWolves) {
+                Map<String, Object> data = WolfDataManager.getWolfDataFromDB(petUUID.toString());
+                if (data != null) {
+                    String name = (String) data.get("name");
+                    int level = (int) data.get("level");
+                    String variantKey = (String) data.get("variant");
+
+                    // Capitalize the first letter of the variant (e.g., "pale" -> "Pale")
+                    String variantName = "Unknown";
+                    if (variantKey != null && !variantKey.isEmpty()) {
+                        variantName = variantKey.substring(0, 1).toUpperCase() + variantKey.substring(1);
+                    }
+
+                    petItem = new ItemStack(Material.WOLF_SPAWN_EGG);
+                    ItemMeta meta = petItem.getItemMeta();
+                    meta.displayName(MyWolfs.getInstance().getConfigComponent("gui_duel_wolf_item_name",
+                            "%name%", name, "%level%", String.valueOf(level)));
+                    meta.lore(List.of(MyWolfs.getInstance().getConfigComponent("gui_duel_wolf_item_lore",
+                            "%variant%", variantName)));
+                    petItem.setItemMeta(meta);
+                }
+            } else {
+                Map<String, Object> data = FoxDataManager.getFoxDataFromDB(petUUID.toString());
+                if (data != null) {
+                    String name = (String) data.get("name");
+
+                    petItem = new ItemStack(Material.FOX_SPAWN_EGG);
+                    ItemMeta meta = petItem.getItemMeta();
+                    meta.displayName(MyWolfs.getInstance().getConfigComponent("gui_duel_fox_item_name", "%name%", name));
+                    meta.lore(List.of(MyWolfs.getInstance().getConfigComponent("gui_duel_fox_item_lore")));
+                    petItem.setItemMeta(meta);
+                }
+            }
+
+            // Fallback if data is missing
+            if (petItem == null) {
+                petItem = new ItemStack(isWolves ? Material.WOLF_SPAWN_EGG : Material.FOX_SPAWN_EGG);
+            }
+
+            inv.setItem(slot++, petItem);
+        }
+
+        // Header (Opponent Head + Panes)
+        ItemStack head = getPlayerHead(opponentUUID, opponentName);
+        inv.setItem(22, head);
+
+        boolean isOpponentReady = isP1 ? session.p2Ready : session.p1Ready;
+        Material glassColor = isOpponentReady ? Material.GREEN_STAINED_GLASS_PANE : Material.YELLOW_STAINED_GLASS_PANE;
+        String glassName = isOpponentReady ? "gui_duel_status_ready" : "gui_duel_status_waiting";
+        ItemStack pane = createItem(glassColor, glassName, null);
+        int[] paneSlots = {12, 13, 14, 21, 23, 30, 31, 32};
+        for (int slot2 : paneSlots) {
+            inv.setItem(slot2, pane);
+        }
+
+        // Navigation
+        if (page > 0) {
+            ItemStack prevBtn = createItem(Material.ARROW, "gui_prev_page", "gui_prev_page_lore", "%page%", String.valueOf(page));
+            setGuiAction(prevBtn, "duel_prev_page");
+            setGuiPage(prevBtn, page - 1);
+            inv.setItem(45, prevBtn);
+        }
+
+        if (endIndex < pets.size()) {
+            ItemStack nextBtn = createItem(Material.ARROW, "gui_next_page", "gui_next_page_lore", "%page%", String.valueOf(page + 2));
+            setGuiAction(nextBtn, "duel_next_page");
+            setGuiPage(nextBtn, page + 1);
+            inv.setItem(53, nextBtn);
+        }
+
+        ItemStack backBtn = createItem(Material.BARRIER, "gui_duel_back_btn", "gui_back_btn_lore");
+        setGuiAction(backBtn, "duel_back");
+        inv.setItem(49, backBtn);
+
+        ItemStack readyBtn = createItem(Material.GREEN_CONCRETE, "gui_duel_ready_btn", "gui_duel_ready_lore");
+        setGuiAction(readyBtn, "duel_ready");
+        inv.setItem(48, readyBtn);
+
+        ItemStack cancelBtn = createItem(Material.RED_CONCRETE, "gui_duel_cancel_btn", "gui_duel_cancel_lore");
+        setGuiAction(cancelBtn, "duel_cancel");
+        inv.setItem(50, cancelBtn);
+
+        player.openInventory(inv);
+    }
+    //endregion
+
+    //region HEAD HELPER
+    private static ItemStack getPlayerHead(UUID uuid, String name) {
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        SkullMeta meta = (SkullMeta) head.getItemMeta();
+        meta.setOwningPlayer(Bukkit.getOfflinePlayer(uuid));
+        meta.displayName(net.kyori.adventure.text.Component.text(name));
+        head.setItemMeta(meta);
+        return head;
+    }
+    //endregion
+
     //region HELPER METHODS
     public static ItemStack createItem(Material material, String namePath, String lorePath, String... replacements) {
         ItemStack item = new ItemStack(material);
@@ -323,6 +580,16 @@ public class GUIManager {
         ItemMeta meta = item.getItemMeta();
         meta.getPersistentDataContainer().set(MyWolfs.KEY_GUI_PAGE, PersistentDataType.INTEGER, page);
         item.setItemMeta(meta);
+    }
+
+    @SuppressWarnings("deprecation")
+    public static void updateInventoryTitle(Player player, Component newTitle) {
+        if (player.getOpenInventory().getTopInventory().getHolder() instanceof MyWolfsHolder) {
+            // Convert the Component to a String for the legacy setTitle method
+            player.getOpenInventory().setTitle(
+                    net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(newTitle)
+            );
+        }
     }
     //endregion
 }
