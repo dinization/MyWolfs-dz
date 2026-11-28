@@ -29,7 +29,7 @@ public class WolfSafetyListener implements Listener {
         if (event.getEntity() instanceof Fox fox) {
 
             if (fox.getHealth() > 0) {
-                FoxDataManager.updateFox(fox);
+                SupportDataManager.updateSupport(fox, "FOX");
             }
         }
     }

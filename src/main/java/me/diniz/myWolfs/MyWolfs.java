@@ -30,6 +30,9 @@ public final class MyWolfs extends JavaPlugin {
     public static NamespacedKey KEY_GUI_ACTION;
     public static NamespacedKey KEY_GUI_PET_UUID;
     public static NamespacedKey KEY_GUI_PAGE;
+    public static NamespacedKey KEY_PARROT_OWNER;
+    public static NamespacedKey KEY_PARROT_NAME;
+    public static NamespacedKey KEY_PARROT_MARKING;
 
 
     private static MyWolfs instance;
@@ -47,7 +50,6 @@ public final class MyWolfs extends JavaPlugin {
 
         // 3. Setup Data Managers (Triggers YAML to SQL migration)
         WolfDataManager.setup();
-        FoxDataManager.setup();
 
         // Start the Mode Task (Aggressive Mode check)
         WolfModeManager.startTask(this);
@@ -78,6 +80,9 @@ public final class MyWolfs extends JavaPlugin {
         KEY_GUI_ACTION = new NamespacedKey(this, "gui_action");
         KEY_GUI_PET_UUID = new NamespacedKey(this, "gui_pet_uuid");
         KEY_GUI_PAGE = new NamespacedKey(this, "gui_page");
+        KEY_PARROT_OWNER = new NamespacedKey(this, "parrot_owner");
+        KEY_PARROT_NAME = new NamespacedKey(this, "parrot_name");
+        KEY_PARROT_MARKING = new NamespacedKey(this, "parrot_marking");
 
 
 

@@ -54,7 +54,7 @@ public class FoxListener implements Listener {
         if (!isFoxTrusted(fox, player)) return;
 
         int maxFoxes = MyWolfs.getInstance().getConfig().getInt("max_foxes", 3);
-        int currentFoxCount = FoxDataManager.getFoxCount(player);
+        int currentFoxCount = SupportDataManager.getSupportCount(player, "FOX");
 
         if (currentFoxCount >= maxFoxes) {
             MyWolfs.getInstance().sendConfigMessage(player, "fox_limit_reached", "%max%", String.valueOf(maxFoxes));
@@ -83,7 +83,7 @@ public class FoxListener implements Listener {
         fox.setCustomNameVisible(true);
 
         // Save the fox to the database (this also saves the owner to PDC)
-        FoxDataManager.saveFox(fox, owner.getUniqueId());
+        SupportDataManager.saveSupport(fox, owner.getUniqueId(), "FOX");
     }
 
     //region Helper Methods
@@ -93,7 +93,7 @@ public class FoxListener implements Listener {
         if (event.getEntity() instanceof Fox fox) {
             String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
             if (ownerUUID != null && !ownerUUID.isEmpty()) {
-                FoxDataManager.deleteFox(fox);
+                SupportDataManager.deleteSupport(fox.getUniqueId());
             }
         }
     }
@@ -112,13 +112,13 @@ public class FoxListener implements Listener {
     // Made static so it can be used in setupAdoptedFox
     private static String generateUniqueName(Player owner) {
         // 1. Check if the base name "Fox" is taken
-        if (!FoxDataManager.isNameTakenInDB(owner, "Fox")) {
+        if (!SupportDataManager.isNameTakenInDB(owner, "Fox", "FOX")) {
             return "Fox";
         }
 
         // 2. If taken, loop to find "Fox-2", "Fox-3", etc.
         int suffix = 2;
-        while (FoxDataManager.isNameTakenInDB(owner, "Fox-" + suffix)) {
+        while (SupportDataManager.isNameTakenInDB(owner, "Fox-" + suffix, "FOX")) {
             suffix++;
         }
 

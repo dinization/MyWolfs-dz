@@ -210,7 +210,7 @@ public class GUIManager {
         Component title = MyWolfs.getInstance().getConfigComponent("gui_fox_list_title", "%page%", String.valueOf(page + 1));
         Inventory inv = Bukkit.createInventory(new MyWolfsHolder("fox_list", page), 54, title);
 
-        List<String> foxUUIDs = FoxDataManager.getPlayerFoxes(player);
+        List<String> foxUUIDs = SupportDataManager.getPlayerSupports(player, "FOX");
 
         int itemsPerPage = 45;
         int startIndex = page * itemsPerPage;
@@ -218,7 +218,7 @@ public class GUIManager {
 
         for (int i = startIndex; i < endIndex; i++) {
             String uuidStr = foxUUIDs.get(i);
-            Map<String, Object> data = FoxDataManager.getFoxDataFromDB(uuidStr);
+            Map<String, Object> data = SupportDataManager.getSupportDataFromDB(uuidStr);
 
             if (data != null) {
                 String name = (String) data.get("name");
@@ -263,7 +263,7 @@ public class GUIManager {
         Component title = MyWolfs.getInstance().getConfigComponent("gui_fox_manage_title");
         Inventory inv = Bukkit.createInventory(new MyWolfsHolder("fox_actions"), 27, title);
 
-        Map<String, Object> data = FoxDataManager.getFoxDataFromDB(foxUUID);
+        Map<String, Object> data = SupportDataManager.getSupportDataFromDB(foxUUID);
         if (data == null) {
             player.closeInventory();
             return;
@@ -474,7 +474,7 @@ public class GUIManager {
                     petItem.setItemMeta(meta);
                 }
             } else {
-                Map<String, Object> data = FoxDataManager.getFoxDataFromDB(petUUID.toString());
+                Map<String, Object> data = SupportDataManager.getSupportDataFromDB(petUUID.toString());
                 if (data != null) {
                     String name = (String) data.get("name");
 

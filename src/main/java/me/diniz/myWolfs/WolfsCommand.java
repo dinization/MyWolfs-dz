@@ -223,7 +223,7 @@ public class WolfsCommand implements CommandExecutor {
             }
 
             String targetName = args[1];
-            String foxUUIDStr = FoxDataManager.getFoxUUIDByOwnerAndName(player, targetName);
+            String foxUUIDStr = SupportDataManager.getSupportUUIDByOwnerAndName(player, targetName, "FOX");
 
             if (foxUUIDStr == null) {
                 MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
@@ -242,7 +242,7 @@ public class WolfsCommand implements CommandExecutor {
                 MyWolfs.getInstance().sendConfigMessage(player, "fox_call_success", "%name%", targetName);
                 foxCallCooldowns.put(player.getUniqueId(), currentTime);
             } else {
-                var dbData = FoxDataManager.getFoxDataFromDB(foxUUIDStr);
+                var dbData = SupportDataManager.getSupportDataFromDB(foxUUIDStr);
                 if (dbData == null) {
                     MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
                     return true;
@@ -279,7 +279,7 @@ public class WolfsCommand implements CommandExecutor {
                             foxCallCooldowns.put(player.getUniqueId(), currentTime);
                         } else {
                             MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
-                            FoxDataManager.deleteFoxById(foxUUID);
+                            SupportDataManager.deleteSupport(foxUUID);
                         }
                     });
                 });
@@ -299,7 +299,7 @@ public class WolfsCommand implements CommandExecutor {
             String newName = args[2];
 
             // 1. Try to find the fox UUID in the DB first (More reliable than PDC)
-            String foxUUIDStr = FoxDataManager.getFoxUUIDByOwnerAndName(player, oldName);
+            String foxUUIDStr = SupportDataManager.getSupportUUIDByOwnerAndName(player, oldName, "FOX");
 
             if (foxUUIDStr == null) {
                 MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
@@ -307,7 +307,7 @@ public class WolfsCommand implements CommandExecutor {
             }
 
             // 2. Check if the new name is already taken
-            if (FoxDataManager.isNameTakenInDB(player, newName)) {
+            if (SupportDataManager.isNameTakenInDB(player, newName, "FOX")) {
                 MyWolfs.getInstance().sendConfigMessage(player, "fox_name_in_use", "%name%", newName);
                 return true;
             }
@@ -325,7 +325,7 @@ public class WolfsCommand implements CommandExecutor {
             // 4. Update PDC, Visual, and DB
             targetFox.getPersistentDataContainer().set(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING, newName);
             targetFox.customName(net.kyori.adventure.text.Component.text(newName));
-            FoxDataManager.saveFox(targetFox, player.getUniqueId());
+            SupportDataManager.saveSupport(targetFox, player.getUniqueId(), "FOX");
 
             MyWolfs.getInstance().sendConfigMessage(player, "fox_renamed", "%name%", newName);
             return true;
@@ -337,11 +337,11 @@ public class WolfsCommand implements CommandExecutor {
             for (Fox fox : player.getWorld().getEntitiesByClass(Fox.class)) {
                 String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
                 if (player.getUniqueId().toString().equals(ownerUUID)) {
-                    FoxDataManager.updateFox(fox);
+                    SupportDataManager.updateSupport(fox, "FOX");
                 }
             }
 
-            List<String> foxUUIDs = FoxDataManager.getPlayerFoxes(player);
+            List<String> foxUUIDs = SupportDataManager.getPlayerSupports(player, "FOX");
 
             if (foxUUIDs.isEmpty()) {
                 MyWolfs.getInstance().sendConfigMessage(player, "fox_list_empty");
@@ -351,7 +351,7 @@ public class WolfsCommand implements CommandExecutor {
             MyWolfs.getInstance().sendConfigMessage(player, "fox_list_header", "%count%", String.valueOf(foxUUIDs.size()));
 
             for (String uuid : foxUUIDs) {
-                var data = FoxDataManager.getFoxDataFromDB(uuid);
+                var data = SupportDataManager.getSupportDataFromDB(uuid);
                 if (data == null) continue;
 
                 String name = (String) data.get("name");

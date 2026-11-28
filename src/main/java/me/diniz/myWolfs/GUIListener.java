@@ -177,7 +177,7 @@ public class GUIListener implements Listener {
         if (action.equals("call_fox")) {
             String foxUUID = pdc.get(MyWolfs.KEY_GUI_PET_UUID, PersistentDataType.STRING);
             if (foxUUID != null) {
-                Map<String, Object> data = FoxDataManager.getFoxDataFromDB(foxUUID);
+                Map<String, Object> data = SupportDataManager.getSupportDataFromDB(foxUUID);
                 if (data != null) {
                     String foxName = (String) data.get("name");
                     player.closeInventory();

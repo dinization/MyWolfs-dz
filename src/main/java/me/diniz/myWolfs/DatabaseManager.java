@@ -59,7 +59,7 @@ public class DatabaseManager {
                 "stat_damage_mult REAL," +
                 "stat_speed_mult REAL," +
                 "stat_armor_flat REAL," +
-                "is_legacy INTEGER DEFAULT 0" + // [NOVO]
+                "is_legacy INTEGER DEFAULT 0" +
                 ");";
         // SQL statement to create the foxes table
         String foxesTable = "CREATE TABLE IF NOT EXISTS foxes (" +
