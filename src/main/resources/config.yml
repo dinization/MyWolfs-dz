@@ -260,6 +260,9 @@ messages:
   already_normal: "<yellow>This wolf is already in Normal mode."
   invalid_mode: "<red>Invalid mode. Use 'agg' or 'normal'."
 
+  # --- Supports ---
+  support_died: "<red>Your %type% %name% has died and was lost."
+
   # --- Foxes ---
   fox_adoption_available: "<gold>A baby fox trusts you! <yellow>Right-click it with Raw Chicken to claim it."
   fox_claimed: "<green>You have successfully claimed the fox as your companion!"

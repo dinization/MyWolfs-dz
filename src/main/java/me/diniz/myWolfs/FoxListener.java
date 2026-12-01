@@ -75,7 +75,7 @@ public class FoxListener implements Listener {
         // Force the fox to trust the owner (vanilla requirement for spawned foxes)
         fox.setFirstTrustedPlayer(owner);
         // Generate a unique name (Fox, Fox-2, etc.)
-        String uniqueName = generateUniqueName(owner);
+        String uniqueName = SupportUtils.generateUniqueName(owner, "FOX", "Fox");
         fox.getPersistentDataContainer().set(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING, uniqueName);
 
         // Set visual CustomName
@@ -90,11 +90,13 @@ public class FoxListener implements Listener {
 
     @EventHandler
     public void onFoxDeath(EntityDeathEvent event) {
-        if (event.getEntity() instanceof Fox fox) {
-            String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
-            if (ownerUUID != null && !ownerUUID.isEmpty()) {
-                SupportDataManager.deleteSupport(fox.getUniqueId());
-            }
+        if (event.getEntity() instanceof Fox) {
+            SupportUtils.handleSupportDeath(
+                    event.getEntity(),
+                    MyWolfs.KEY_FOX_OWNER,
+                    MyWolfs.KEY_FOX_NAME,
+                    "FOX"
+            );
         }
     }
 
@@ -107,22 +109,6 @@ public class FoxListener implements Listener {
             return true;
         }
         return false;
-    }
-
-    // Made static so it can be used in setupAdoptedFox
-    private static String generateUniqueName(Player owner) {
-        // 1. Check if the base name "Fox" is taken
-        if (!SupportDataManager.isNameTakenInDB(owner, "Fox", "FOX")) {
-            return "Fox";
-        }
-
-        // 2. If taken, loop to find "Fox-2", "Fox-3", etc.
-        int suffix = 2;
-        while (SupportDataManager.isNameTakenInDB(owner, "Fox-" + suffix, "FOX")) {
-            suffix++;
-        }
-
-        return "Fox-" + suffix;
     }
 
     //endregion

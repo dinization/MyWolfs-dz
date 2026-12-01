@@ -1,0 +1,59 @@
+package me.diniz.myWolfs;
+
+import org.bukkit.entity.Player;
+
+public class SupportUtils {
+
+    //region UNIQUE NAME GENERATOR
+    /**
+     * Generates a unique name for a support pet based on its type.
+     * Example: For a FOX with base name "Fox", it returns "Fox", "Fox-2", etc.
+     */
+    public static String generateUniqueName(Player owner, String type, String baseName) {
+        if (!SupportDataManager.isNameTakenInDB(owner, baseName, type)) {
+            return baseName;
+        }
+
+        int suffix = 2;
+        while (SupportDataManager.isNameTakenInDB(owner, baseName + "-" + suffix, type)) {
+            suffix++;
+        }
+
+        return baseName + "-" + suffix;
+    }
+    //endregion
+
+    //region DEATH HANDLING
+    /**
+     * Handles the cleanup when a support pet dies.
+     */
+    //region DEATH HANDLING
+    /**
+     * Handles the cleanup and notification when a support pet dies.
+     */
+    public static void handleSupportDeath(org.bukkit.entity.Entity entity, org.bukkit.NamespacedKey ownerKey, org.bukkit.NamespacedKey nameKey, String type) {
+        var pdc = entity.getPersistentDataContainer();
+        String ownerUUID = pdc.get(ownerKey, org.bukkit.persistence.PersistentDataType.STRING);
+
+        if (ownerUUID != null && !ownerUUID.isEmpty()) {
+            // 1. Get the pet's name to show in the message
+            String petName = pdc.getOrDefault(nameKey, org.bukkit.persistence.PersistentDataType.STRING, "Unknown");
+
+            // 2. Notify the owner
+            org.bukkit.entity.Player owner = org.bukkit.Bukkit.getPlayer(java.util.UUID.fromString(ownerUUID));
+            if (owner != null && owner.isOnline()) {
+                // Format the type (e.g., "FOX" becomes "Fox")
+                String formattedType = type.substring(0, 1).toUpperCase() + type.substring(1).toLowerCase();
+
+                MyWolfs.getInstance().sendConfigMessage(owner, "support_died",
+                        "%type%", formattedType,
+                        "%name%", petName);
+            }
+
+            // 3. Delete from the database
+            SupportDataManager.deleteSupport(entity.getUniqueId());
+        }
+    }
+    //endregion
+    //endregion
+}
