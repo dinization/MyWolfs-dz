@@ -598,6 +598,7 @@ public class DuelManager {
         pet.setGravity(true);
         if (pet instanceof Wolf wolf) wolf.setSitting(false);
         if (pet instanceof Fox fox) fox.setSitting(false);
+        if (pet instanceof org.bukkit.entity.Parrot parrot) parrot.setLeashHolder(null);
         pet.removePotionEffect(PotionEffectType.INVISIBILITY);
         if (pet instanceof Wolf wolf) WolfModeManager.setMode(wolf, WolfModeManager.Mode.NORMAL);
         if (pet instanceof org.bukkit.entity.Mob mob) mob.setTarget(null);

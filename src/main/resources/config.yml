@@ -282,14 +282,15 @@ messages:
   # --- Parrots ---
   parrot_claimed: "<green>You have successfully claimed the parrot %name%!"
   parrot_limit_reached: "<red>You have reached the maximum number of parrots (%max%)!"
-  parrot_renamed: "<green>Parrot renamed to %name%!"
-  parrot_name_in_use: "<red>You already have a parrot named %name%!"
   parrot_not_found: "<red>You don't have any parrot with that name!"
   parrot_call_success: "<green>%name% has been teleported to you!"
   parrot_call_cooldown: "<red>You must wait %time% seconds before calling your parrot again."
   parrot_list_empty: "<red>You don't have any parrots."
   parrot_list_header: "<gold>=== Your Parrots (%count%) ==="
   parrot_list_item: "<yellow>%name% <white>- %world%"
+  parrot_renamed: "<green>Parrot renamed to %name%!"
+  parrot_name_in_use: "<red>You already have a parrot named %name%!"
+  loading_parrot: "<gray>Loading your parrot from the world..."
 
   # --- Scoreboard ---
   scoreboard_shown: "<green>Showing Top Wolves scoreboard for 20 seconds!"
@@ -347,6 +348,8 @@ messages:
   usage_rename: "<red>Usage: /wolfs rename <oldName> <newName>"
   usage_foxrename: "<red>Usage: /wolfs foxrename <oldName> <newName>"
   usage_foxcall: "<red>Usage: /wolfs foxcall <name>"
+  usage_parrotcall: "<red>Usage: /wolfs parrotcall <name>"
+  usage_parrotrename: "<red>Usage: /wolfs parrotrename <oldName> <newName>"
   duel_usage: "<red>Usage: /wolfs duel <player> OR /wolfs duel <accept|decline|forfeit>"
   level_not_number: "<red>Level must be a number."
   unknown_admin_action: "<red>Unknown admin action."

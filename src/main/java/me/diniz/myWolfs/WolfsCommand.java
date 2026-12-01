@@ -14,10 +14,7 @@ import org.bukkit.entity.Wolf;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 public class WolfsCommand implements CommandExecutor {
@@ -26,6 +23,12 @@ public class WolfsCommand implements CommandExecutor {
     private final HashMap<UUID, WolfDeletionRequest> pendingDeletions = new HashMap<>();
     private final HashMap<UUID, Long> foxCallCooldowns = new HashMap<>();
     private final HashMap<UUID, DuelChallenge> pendingDuels = new HashMap<>();
+
+    // Define all valid support types
+    private static final Set<String> VALID_SUPPORTS = Set.of("FOX", "PARROT");
+
+    // Add here the support types that Should be leashed on call command
+    private static final Set<String> LEASHABLE_SUPPORTS = Set.of("FOX");
 
     //region DUELCHALLENGE & DELETION
     private static class DuelChallenge {
@@ -121,6 +124,36 @@ public class WolfsCommand implements CommandExecutor {
         }
         //endregion
 
+        //region SUPPORT CALL COMMANDS
+        if (subCommand.endsWith("call") && !subCommand.equals("call")) {
+            String type = subCommand.substring(0, subCommand.length() - 4).toUpperCase();
+            if (VALID_SUPPORTS.contains(type)) {
+                handleSupportCall(player, args, type);
+                return true;
+            }
+        }
+        //endregion
+
+        //region SUPPORT LIST COMMANDS
+        if (subCommand.endsWith("list") && !subCommand.equals("list")) {
+            String type = subCommand.substring(0, subCommand.length() - 4).toUpperCase();
+            if (VALID_SUPPORTS.contains(type)) {
+                handleSupportList(player, type);
+                return true;
+            }
+        }
+        //endregion
+
+        //region SUPPORT RENAME COMMANDS
+        if (subCommand.endsWith("rename") && !subCommand.equals("rename")) {
+            String type = subCommand.substring(0, subCommand.length() - 6).toUpperCase();
+            if (VALID_SUPPORTS.contains(type)) {
+                handleSupportRename(player, args, type);
+                return true;
+            }
+        }
+        //endregion
+
         //region SCOREBOARD COMMAND
         if (subCommand.equals("scoreboard")) {
             if (DuelManager.isInDuel(player)) {
@@ -199,172 +232,6 @@ public class WolfsCommand implements CommandExecutor {
                         }
                     });
                 });
-            }
-            return true;
-        }
-        //endregion
-
-        //region FOXCALL COMMAND
-        if (subCommand.equals("foxcall")) {
-            if (args.length < 2) {
-                MyWolfs.getInstance().sendConfigMessage(player, "usage_foxcall");
-                return true;
-            }
-
-            int cooldownSeconds = MyWolfs.getInstance().getConfig().getInt("settings.fox_call_cooldown_seconds", 30);
-            long currentTime = System.currentTimeMillis();
-            long lastUse = foxCallCooldowns.getOrDefault(player.getUniqueId(), 0L);
-            long timePassed = (currentTime - lastUse) / 1000;
-
-            if (timePassed < cooldownSeconds) {
-                long timeLeft = cooldownSeconds - timePassed;
-                MyWolfs.getInstance().sendConfigMessage(player, "fox_call_cooldown", "%time%", String.valueOf(timeLeft));
-                return true;
-            }
-
-            String targetName = args[1];
-            String foxUUIDStr = SupportDataManager.getSupportUUIDByOwnerAndName(player, targetName, "FOX");
-
-            if (foxUUIDStr == null) {
-                MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
-                return true;
-            }
-
-            UUID foxUUID = UUID.fromString(foxUUIDStr);
-            Fox fox = (Fox) Bukkit.getEntity(foxUUID);
-
-            if (fox != null && fox.isValid()) {
-                DuelManager.resetPetState(fox);
-                fox.teleport(player.getLocation());
-                if (fox instanceof io.papermc.paper.entity.Leashable leashableFox) {
-                    leashableFox.setLeashHolder(player);
-                }
-                MyWolfs.getInstance().sendConfigMessage(player, "fox_call_success", "%name%", targetName);
-                foxCallCooldowns.put(player.getUniqueId(), currentTime);
-            } else {
-                var dbData = SupportDataManager.getSupportDataFromDB(foxUUIDStr);
-                if (dbData == null) {
-                    MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
-                    return true;
-                }
-
-                String worldName = (String) dbData.get("world");
-                World world = Bukkit.getWorld(worldName);
-
-                if (world == null) {
-                    MyWolfs.getInstance().sendConfigMessage(player, "world_not_loaded");
-                    return true;
-                }
-
-                MyWolfs.getInstance().sendConfigMessage(player, "loading_fox");
-
-                int chunkX = (int) dbData.get("chunk_x");
-                int chunkZ = (int) dbData.get("chunk_z");
-
-                CompletableFuture<Chunk> futureChunk = world.getChunkAtAsyncUrgently(chunkX, chunkZ);
-                futureChunk.thenAccept(chunk -> {
-                    Bukkit.getScheduler().runTask(MyWolfs.getInstance(), () -> {
-                        Fox loadedFox = (Fox) Bukkit.getEntity(foxUUID);
-                        chunk.removePluginChunkTicket(MyWolfs.getInstance());
-
-                        if (loadedFox != null && loadedFox.isValid()) {
-                            loadedFox.getPersistentDataContainer().set(MyWolfs.KEY_FOX_OWNER,
-                                    PersistentDataType.STRING, player.getUniqueId().toString());
-                            DuelManager.resetPetState(loadedFox);
-                            loadedFox.teleport(player.getLocation());
-                            if (loadedFox instanceof io.papermc.paper.entity.Leashable leashableFox) {
-                                leashableFox.setLeashHolder(player);
-                            }
-                            MyWolfs.getInstance().sendConfigMessage(player, "fox_call_success", "%name%", targetName);
-                            foxCallCooldowns.put(player.getUniqueId(), currentTime);
-                        } else {
-                            MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
-                            SupportDataManager.deleteSupport(foxUUID);
-                        }
-                    });
-                });
-            }
-            return true;
-        }
-        //endregion
-
-        //region FOXRENAME COMMAND
-        if (subCommand.equals("foxrename")) {
-            if (args.length < 3) {
-                MyWolfs.getInstance().sendConfigMessage(player, "usage_foxrename");
-                return true;
-            }
-
-            String oldName = args[1];
-            String newName = args[2];
-
-            // 1. Try to find the fox UUID in the DB first (More reliable than PDC)
-            String foxUUIDStr = SupportDataManager.getSupportUUIDByOwnerAndName(player, oldName, "FOX");
-
-            if (foxUUIDStr == null) {
-                MyWolfs.getInstance().sendConfigMessage(player, "fox_not_found");
-                return true;
-            }
-
-            // 2. Check if the new name is already taken
-            if (SupportDataManager.isNameTakenInDB(player, newName, "FOX")) {
-                MyWolfs.getInstance().sendConfigMessage(player, "fox_name_in_use", "%name%", newName);
-                return true;
-            }
-
-            // 3. Now find the entity in the world to update its visual/PDC
-            UUID foxUUID = UUID.fromString(foxUUIDStr);
-            Fox targetFox = (Fox) Bukkit.getEntity(foxUUID);
-
-            if (targetFox == null || !targetFox.isValid()) {
-                // The fox exists in DB but is not loaded in the world
-                MyWolfs.getInstance().sendConfigMessage(player, "fox_must_be_loaded");
-                return true;
-            }
-
-            // 4. Update PDC, Visual, and DB
-            targetFox.getPersistentDataContainer().set(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING, newName);
-            targetFox.customName(net.kyori.adventure.text.Component.text(newName));
-            SupportDataManager.saveSupport(targetFox, player.getUniqueId(), "FOX");
-
-            MyWolfs.getInstance().sendConfigMessage(player, "fox_renamed", "%name%", newName);
-            return true;
-        }
-        //endregion
-
-        //region FOXLIST COMMAND
-        if (subCommand.equals("foxlist")) {
-            for (Fox fox : player.getWorld().getEntitiesByClass(Fox.class)) {
-                String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
-                if (player.getUniqueId().toString().equals(ownerUUID)) {
-                    SupportDataManager.updateSupport(fox, "FOX");
-                }
-            }
-
-            List<String> foxUUIDs = SupportDataManager.getPlayerSupports(player, "FOX");
-
-            if (foxUUIDs.isEmpty()) {
-                MyWolfs.getInstance().sendConfigMessage(player, "fox_list_empty");
-                return true;
-            }
-
-            MyWolfs.getInstance().sendConfigMessage(player, "fox_list_header", "%count%", String.valueOf(foxUUIDs.size()));
-
-            for (String uuid : foxUUIDs) {
-                var data = SupportDataManager.getSupportDataFromDB(uuid);
-                if (data == null) continue;
-
-                String name = (String) data.get("name");
-                String worldName = (String) data.get("world");
-
-                if (worldName.equals("world")) worldName = "Overworld";
-                else if (worldName.equals("world_nether")) worldName = "Nether";
-                else if (worldName.equals("world_the_end")) worldName = "The End";
-
-                String formattedItem = MyWolfs.getInstance().getConfig().getString("messages.fox_list_item", "<yellow>%name% - %world%");
-                formattedItem = formattedItem.replace("%name%", name).replace("%world%", worldName);
-
-                player.sendMessage(MiniMessage.miniMessage().deserialize(formattedItem));
             }
             return true;
         }
@@ -918,6 +785,196 @@ public class WolfsCommand implements CommandExecutor {
             }
         }
         return false;
+    }
+    //endregion
+
+    //region SUPPORT COMMAND HELPERS
+
+
+    private void handleSupportCall(Player player, String[] args, String type) {
+        String typeLower = type.toLowerCase();
+        if (args.length < 2) {
+            MyWolfs.getInstance().sendConfigMessage(player, "usage_" + typeLower + "call");
+            return;
+        }
+
+        int cooldownSeconds = MyWolfs.getInstance().getConfig().getInt("settings." + typeLower + "_call_cooldown_seconds", 30);
+        long currentTime = System.currentTimeMillis();
+        long lastUse = foxCallCooldowns.getOrDefault(player.getUniqueId(), 0L);
+        long timePassed = (currentTime - lastUse) / 1000;
+
+        if (timePassed < cooldownSeconds) {
+            long timeLeft = cooldownSeconds - timePassed;
+            MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_call_cooldown", "%time%", String.valueOf(timeLeft));
+            return;
+        }
+
+        String targetName = args[1];
+        String uuidStr = SupportDataManager.getSupportUUIDByOwnerAndName(player, targetName, type);
+
+        if (uuidStr == null) {
+            MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_not_found");
+            return;
+        }
+
+        UUID entityUUID = UUID.fromString(uuidStr);
+        org.bukkit.entity.Entity entity = Bukkit.getEntity(entityUUID);
+
+        if (entity != null && entity.isValid()) {
+            performSupportTeleport(player, entity, targetName, type, currentTime);
+        } else {
+            var dbData = SupportDataManager.getSupportDataFromDB(uuidStr);
+            if (dbData == null) {
+                MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_not_found");
+                return;
+            }
+
+            String worldName = (String) dbData.get("world");
+            World world = Bukkit.getWorld(worldName);
+
+            if (world == null) {
+                MyWolfs.getInstance().sendConfigMessage(player, "world_not_loaded");
+                return;
+            }
+
+            MyWolfs.getInstance().sendConfigMessage(player, "loading_" + typeLower);
+
+            int chunkX = (int) dbData.get("chunk_x");
+            int chunkZ = (int) dbData.get("chunk_z");
+
+            CompletableFuture<Chunk> futureChunk = world.getChunkAtAsyncUrgently(chunkX, chunkZ);
+            futureChunk.thenAccept(chunk -> {
+                Bukkit.getScheduler().runTask(MyWolfs.getInstance(), () -> {
+                    org.bukkit.entity.Entity loadedEntity = Bukkit.getEntity(entityUUID);
+                    chunk.removePluginChunkTicket(MyWolfs.getInstance());
+
+                    if (loadedEntity != null && loadedEntity.isValid()) {
+                        performSupportTeleport(player, loadedEntity, targetName, type, currentTime);
+                    } else {
+                        MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_not_found");
+                        SupportDataManager.deleteSupport(entityUUID);
+                    }
+                });
+            });
+        }
+    }
+
+    private void performSupportTeleport(Player player, org.bukkit.entity.Entity entity, String name, String type, long currentTime) {
+        String typeLower = type.toLowerCase();
+
+        // Reset states (gravity, sitting, etc.)
+        if (entity instanceof org.bukkit.entity.LivingEntity living) {
+            DuelManager.resetPetState(living);
+        }
+
+        entity.teleport(player.getLocation());
+
+        // Check if this type of mob should be leashed
+        if (LEASHABLE_SUPPORTS.contains(type) && entity instanceof io.papermc.paper.entity.Leashable leashable) {
+            leashable.setLeashHolder(player);
+        }
+
+        MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_call_success", "%name%", name);
+        foxCallCooldowns.put(player.getUniqueId(), currentTime);
+    }
+
+    private void handleSupportList(Player player, String type) {
+        String typeLower = type.toLowerCase();
+
+        // Update online pets first
+        for (org.bukkit.entity.Entity entity : player.getWorld().getEntities()) {
+            String owner = null;
+            if (type.equals("FOX") && entity instanceof org.bukkit.entity.Fox) {
+                owner = entity.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
+            } else if (type.equals("PARROT") && entity instanceof org.bukkit.entity.Parrot) {
+                owner = entity.getPersistentDataContainer().get(MyWolfs.KEY_PARROT_OWNER, PersistentDataType.STRING);
+            }
+
+            if (player.getUniqueId().toString().equals(owner)) {
+                SupportDataManager.updateSupport(entity, type);
+            }
+        }
+
+        List<String> supportUUIDs = SupportDataManager.getPlayerSupports(player, type);
+
+        if (supportUUIDs.isEmpty()) {
+            MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_list_empty");
+            return;
+        }
+
+        MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_list_header", "%count%", String.valueOf(supportUUIDs.size()));
+
+        for (String uuid : supportUUIDs) {
+            var data = SupportDataManager.getSupportDataFromDB(uuid);
+            if (data == null) continue;
+
+            String name = (String) data.get("name");
+            String worldName = (String) data.get("world");
+
+            if (worldName.equals("world")) worldName = "Overworld";
+            else if (worldName.equals("world_nether")) worldName = "Nether";
+            else if (worldName.equals("world_the_end")) worldName = "The End";
+
+            String formattedItem = MyWolfs.getInstance().getConfig().getString("messages." + typeLower + "_list_item", "<yellow>%name% - %world%");
+            formattedItem = formattedItem.replace("%name%", name).replace("%world%", worldName);
+
+            player.sendMessage(MiniMessage.miniMessage().deserialize(formattedItem));
+        }
+    }
+
+    private void handleSupportRename(Player player, String[] args, String type) {
+        String typeLower = type.toLowerCase();
+        if (args.length < 3) {
+            MyWolfs.getInstance().sendConfigMessage(player, "usage_" + typeLower + "rename");
+            return;
+        }
+
+        String oldName = args[1];
+        String newName = args[2];
+
+        org.bukkit.entity.Entity targetEntity = null;
+        String playerUUID = player.getUniqueId().toString();
+
+        // Search for the entity in the world
+        for (org.bukkit.entity.Entity entity : player.getWorld().getEntities()) {
+            String ownerUUID = null;
+            String entityName = null;
+
+            if (type.equals("FOX") && entity instanceof org.bukkit.entity.Fox) {
+                ownerUUID = entity.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
+                entityName = entity.getPersistentDataContainer().get(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING);
+            } else if (type.equals("PARROT") && entity instanceof org.bukkit.entity.Parrot) {
+                ownerUUID = entity.getPersistentDataContainer().get(MyWolfs.KEY_PARROT_OWNER, PersistentDataType.STRING);
+                entityName = entity.getPersistentDataContainer().get(MyWolfs.KEY_PARROT_NAME, PersistentDataType.STRING);
+            }
+
+            if (playerUUID.equals(ownerUUID) && oldName.equalsIgnoreCase(entityName)) {
+                targetEntity = entity;
+                break;
+            }
+        }
+
+        if (targetEntity == null) {
+            MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_not_found");
+            return;
+        }
+
+        if (SupportDataManager.isNameTakenInDB(player, newName, type)) {
+            MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_name_in_use", "%name%", newName);
+            return;
+        }
+
+        // Update PDC
+        if (type.equals("FOX")) {
+            targetEntity.getPersistentDataContainer().set(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING, newName);
+        } else if (type.equals("PARROT")) {
+            targetEntity.getPersistentDataContainer().set(MyWolfs.KEY_PARROT_NAME, PersistentDataType.STRING, newName);
+        }
+
+        targetEntity.customName(net.kyori.adventure.text.Component.text(newName));
+        SupportDataManager.saveSupport(targetEntity, player.getUniqueId(), type);
+
+        MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_renamed", "%name%", newName);
     }
     //endregion
 }
