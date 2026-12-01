@@ -97,6 +97,7 @@ public final class MyWolfs extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new DuelListener(), this);
         getServer().getPluginManager().registerEvents(updateChecker, this);
         getServer().getPluginManager().registerEvents(new GUIListener(), this);
+        getServer().getPluginManager().registerEvents(new ParrotListener(), this);
 
         // Command Reg
         this.getCommand("wolfs").setExecutor(new WolfsCommand());

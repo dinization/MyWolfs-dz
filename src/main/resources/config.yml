@@ -262,6 +262,7 @@ messages:
 
   # --- Supports ---
   support_died: "<red>Your %type% %name% has died and was lost."
+  support_limit_reached: "<red>You have reached the maximum number of %type% (%max%)!"
 
   # --- Foxes ---
   fox_adoption_available: "<gold>A baby fox trusts you! <yellow>Right-click it with Raw Chicken to claim it."
@@ -277,6 +278,18 @@ messages:
   fox_list_empty: "<red>You don't have any foxes."
   fox_list_header: "<gold>=== Your Foxes (%count%) ==="
   fox_list_item: "<yellow>%name% <white>- %world%"
+
+  # --- Parrots ---
+  parrot_claimed: "<green>You have successfully claimed the parrot %name%!"
+  parrot_limit_reached: "<red>You have reached the maximum number of parrots (%max%)!"
+  parrot_renamed: "<green>Parrot renamed to %name%!"
+  parrot_name_in_use: "<red>You already have a parrot named %name%!"
+  parrot_not_found: "<red>You don't have any parrot with that name!"
+  parrot_call_success: "<green>%name% has been teleported to you!"
+  parrot_call_cooldown: "<red>You must wait %time% seconds before calling your parrot again."
+  parrot_list_empty: "<red>You don't have any parrots."
+  parrot_list_header: "<gold>=== Your Parrots (%count%) ==="
+  parrot_list_item: "<yellow>%name% <white>- %world%"
 
   # --- Scoreboard ---
   scoreboard_shown: "<green>Showing Top Wolves scoreboard for 20 seconds!"
