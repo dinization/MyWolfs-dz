@@ -448,7 +448,7 @@ public class GUIManager {
         for (int i = startIndex; i < endIndex; i++) {
             UUID petUUID = pets.get(i);
             // Skip ghost pets
-            if (session.ghostWolves.contains(petUUID) || session.ghostSupports.contains(petUUID)) continue;
+            if (session.ghostPets.contains(petUUID) || session.ghostPets.contains(petUUID)) continue;
 
             ItemStack petItem = null;
 

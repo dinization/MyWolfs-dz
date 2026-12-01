@@ -2,11 +2,16 @@ package me.diniz.myWolfs;
 
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Fox;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.io.File;
 import java.io.IOException;
 
-public class DataMigrationManager {
+public class DataMigrationManager implements Listener {
 
     public static void runAllMigrations(MyWolfs plugin) {
         String currentVersion = plugin.getPluginMeta().getVersion();
@@ -20,6 +25,41 @@ public class DataMigrationManager {
         // 3. Migrate Foxes DB (Only updates version number for now)
         migrateDatabase(plugin, "foxes.yml", currentVersion);
     }
+
+    //region PDC MIGRATION (Event Listener)
+    @EventHandler
+    public void onEntitiesLoad(EntitiesLoadEvent event) {
+        for (org.bukkit.entity.Entity entity : event.getEntities()) {
+            if (entity instanceof Fox fox) {
+                migrateLegacyFoxPDC(fox);
+            }
+        }
+    }
+
+    private void migrateLegacyFoxPDC(Fox fox) {
+        var pdc = fox.getPersistentDataContainer();
+
+        // Check if the fox has the OLD keys
+        if (pdc.has(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING)) {
+            String ownerUUID = pdc.get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
+            String foxName = pdc.get(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING);
+
+            // Copy to NEW generic keys
+            if (ownerUUID != null) {
+                pdc.set(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING, ownerUUID);
+            }
+            if (foxName != null) {
+                pdc.set(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING, foxName);
+            }
+
+            // Remove OLD keys to keep the PDC clean
+            pdc.remove(MyWolfs.KEY_FOX_OWNER);
+            pdc.remove(MyWolfs.KEY_FOX_NAME);
+
+            MyWolfs.getInstance().getLogger().info("Migrated legacy Fox PDC for " + fox.getUniqueId());
+        }
+    }
+    //endregion
 
     //region CONFIG MIGRATION
     private static void migrateConfig(MyWolfs plugin, String currentVersion) {

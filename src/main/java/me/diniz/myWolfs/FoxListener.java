@@ -45,7 +45,7 @@ public class FoxListener implements Listener {
 
         if (itemInHand.getType() != Material.CHICKEN) return;
 
-        String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
+        String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
         if (ownerUUID != null && !ownerUUID.isEmpty()) {
             MyWolfs.getInstance().sendConfigMessage(player, "fox_already_claimed");
             return;
@@ -76,7 +76,7 @@ public class FoxListener implements Listener {
         fox.setFirstTrustedPlayer(owner);
         // Generate a unique name (Fox, Fox-2, etc.)
         String uniqueName = SupportUtils.generateUniqueName(owner, "FOX", "Fox");
-        fox.getPersistentDataContainer().set(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING, uniqueName);
+        fox.getPersistentDataContainer().set(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING, uniqueName);
 
         // Set visual CustomName
         fox.customName(net.kyori.adventure.text.Component.text(uniqueName));
@@ -93,8 +93,8 @@ public class FoxListener implements Listener {
         if (event.getEntity() instanceof Fox) {
             SupportUtils.handleSupportDeath(
                     event.getEntity(),
-                    MyWolfs.KEY_FOX_OWNER,
-                    MyWolfs.KEY_FOX_NAME,
+                    MyWolfs.KEY_SUPPORT_OWNER,
+                    MyWolfs.KEY_SUPPORT_NAME,
                     "FOX"
             );
         }

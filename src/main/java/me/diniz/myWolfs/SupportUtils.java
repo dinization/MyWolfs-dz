@@ -1,6 +1,7 @@
 package me.diniz.myWolfs;
 
 import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataType;
 
 public class SupportUtils {
 
@@ -80,8 +81,8 @@ public class SupportUtils {
 
         // Set PDC
         var pdc = tameable.getPersistentDataContainer();
-        pdc.set(ownerKey, org.bukkit.persistence.PersistentDataType.STRING, owner.getUniqueId().toString());
-        pdc.set(nameKey, org.bukkit.persistence.PersistentDataType.STRING, uniqueName);
+        pdc.set(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING, owner.getUniqueId().toString());
+        pdc.set(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING, uniqueName);
 
         // Set visual name
         tameable.customName(net.kyori.adventure.text.Component.text(uniqueName));

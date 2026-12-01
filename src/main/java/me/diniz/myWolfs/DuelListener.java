@@ -1,9 +1,7 @@
 package me.diniz.myWolfs;
 
 import org.bukkit.Bukkit;
-import org.bukkit.entity.Fox;
-import org.bukkit.entity.Player;
-import org.bukkit.entity.Wolf;
+import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -20,6 +18,8 @@ import java.util.Set;
 import java.util.UUID;
 
 public class DuelListener implements Listener {
+
+    private static final Set<Class<? extends Entity>> DUEL_PETS = Set.of(Wolf.class, Fox.class, org.bukkit.entity.Parrot.class);
 
     //region COMMAND BLOCKING
     @EventHandler
@@ -88,43 +88,44 @@ public class DuelListener implements Listener {
     }
     //endregion
 
-    //region PET DEATH PREVENTION (Wolves & Foxes)
+    //region PET DEATH PREVENTION (Wolves, Foxes, Parrots)
     @EventHandler
     public void onPetDamage(org.bukkit.event.entity.EntityDamageEvent event) {
-        if (event.getEntity() instanceof Wolf wolf) {
-            Player owner = (Player) wolf.getOwner();
-            if (owner == null || !DuelManager.isInDuel(owner)) return;
+        Entity entity = event.getEntity();
 
-            DuelManager.DuelSession session = DuelManager.getSession(owner);
-            if (session == null) return;
+        // 1. Check if it's a valid pet
+        boolean isDuelPet = DUEL_PETS.stream().anyMatch(clazz -> clazz.isInstance(entity));
+        if (!isDuelPet) return;
 
-            if (!session.isActive) {
+        // 2. Get owner UUID based on the type
+        String ownerUUID = null;
+        if (entity instanceof Wolf wolf && wolf.getOwner() != null) {
+            ownerUUID = wolf.getOwner().getUniqueId().toString();
+        } else {
+            ownerUUID = entity.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
+        }
+
+        if (ownerUUID == null) return;
+
+        Player owner = Bukkit.getPlayer(UUID.fromString(ownerUUID));
+        if (owner == null || !DuelManager.isInDuel(owner)) return;
+
+        DuelManager.DuelSession session = DuelManager.getSession(owner);
+        if (session == null) return;
+
+        // If duel is ending/ended, cancel damage
+        if (!session.isActive) {
+            event.setCancelled(true);
+            return;
+        }
+
+        // 3. Check for lethal damage
+        if (entity instanceof LivingEntity livingPet) {
+            if (livingPet.getHealth() - event.getFinalDamage() <= 0) {
                 event.setCancelled(true);
-                return;
-            }
 
-            if (wolf.getHealth() - event.getFinalDamage() <= 0) {
-                event.setCancelled(true);
-                DuelManager.defeatWolf(wolf, session);
-            }
-        } else if (event.getEntity() instanceof Fox fox) {
-            String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
-            if (ownerUUID == null) return;
-
-            Player owner = Bukkit.getPlayer(UUID.fromString(ownerUUID));
-            if (owner == null || !DuelManager.isInDuel(owner)) return;
-
-            DuelManager.DuelSession session = DuelManager.getSession(owner);
-            if (session == null) return;
-
-            if (!session.isActive) {
-                event.setCancelled(true);
-                return;
-            }
-
-            if (fox.getHealth() - event.getFinalDamage() <= 0) {
-                event.setCancelled(true);
-                DuelManager.defeatSupport(fox, session);
+                String type = (entity instanceof Wolf) ? "WOLF" : (entity instanceof Fox) ? "FOX" : "PARROT";
+                DuelManager.defeatPet(livingPet, session, type);
             }
         }
     }

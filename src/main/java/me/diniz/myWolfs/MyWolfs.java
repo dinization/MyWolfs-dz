@@ -21,8 +21,12 @@ public final class MyWolfs extends JavaPlugin {
     public static NamespacedKey KEY_WOLF_NAME;
     public static NamespacedKey KEY_IS_BABY;
     public static NamespacedKey KEY_UPGRADE_ITEM;
+
+    @Deprecated
     public static NamespacedKey KEY_FOX_OWNER;
+    @Deprecated
     public static NamespacedKey KEY_FOX_NAME;
+
     public static NamespacedKey KEY_STAT_HEALTH_MULT;
     public static NamespacedKey KEY_STAT_DAMAGE_MULT;
     public static NamespacedKey KEY_STAT_SPEED_MULT;
@@ -30,9 +34,9 @@ public final class MyWolfs extends JavaPlugin {
     public static NamespacedKey KEY_GUI_ACTION;
     public static NamespacedKey KEY_GUI_PET_UUID;
     public static NamespacedKey KEY_GUI_PAGE;
-    public static NamespacedKey KEY_PARROT_OWNER;
-    public static NamespacedKey KEY_PARROT_NAME;
     public static NamespacedKey KEY_PARROT_MARKING;
+    public static NamespacedKey KEY_SUPPORT_OWNER;
+    public static NamespacedKey KEY_SUPPORT_NAME;
 
 
     private static MyWolfs instance;
@@ -42,24 +46,7 @@ public final class MyWolfs extends JavaPlugin {
     public void onEnable() {
         instance = this;
 
-        // 1. Setup Database Connection FIRST
-        DatabaseManager.setup();
-
-        // 2. Run data migrations (Config file only now)
-        DataMigrationManager.runAllMigrations(this);
-
-        // 3. Setup Data Managers (Triggers YAML to SQL migration)
-        WolfDataManager.setup();
-
-        // Start the Mode Task (Aggressive Mode check)
-        WolfModeManager.startTask(this);
-
-        // Periodic cleanup of stale post-duel aggro locks
-        DuelManager.startAggroLockCleanupTask();
-
-        UpdateChecker updateChecker = new UpdateChecker(this, "mywolfs");
-
-        // Initializes keys
+        // 1. Initialize all Keys FIRST
         KEY_WOLF_NAME = new NamespacedKey(this, "wolf_name");
         KEY_LEVEL = new NamespacedKey(this, "wolf_level");
         KEY_XP = new NamespacedKey(this, "wolf_xp");
@@ -80,13 +67,27 @@ public final class MyWolfs extends JavaPlugin {
         KEY_GUI_ACTION = new NamespacedKey(this, "gui_action");
         KEY_GUI_PET_UUID = new NamespacedKey(this, "gui_pet_uuid");
         KEY_GUI_PAGE = new NamespacedKey(this, "gui_page");
-        KEY_PARROT_OWNER = new NamespacedKey(this, "parrot_owner");
-        KEY_PARROT_NAME = new NamespacedKey(this, "parrot_name");
         KEY_PARROT_MARKING = new NamespacedKey(this, "parrot_marking");
+        KEY_SUPPORT_OWNER = new NamespacedKey(this, "support_owner");
+        KEY_SUPPORT_NAME = new NamespacedKey(this, "support_name");
 
+        // 2. Setup Database Connection
+        DatabaseManager.setup();
 
+        // 3. Run Data Migrations
+        DataMigrationManager migrationManager = new DataMigrationManager();
+        getServer().getPluginManager().registerEvents(migrationManager, this);
+        DataMigrationManager.runAllMigrations(this);
 
-        // Listeners Reg
+        // 4. Setup Data Managers (Triggers YAML to SQL migration)
+        WolfDataManager.setup();
+
+        // 5. Start Tasks
+        WolfModeManager.startTask(this);
+        DuelManager.startAggroLockCleanupTask();
+        CompanionBuffManager.startAllTasks(this);
+
+        // 6. Register Listeners
         getServer().getPluginManager().registerEvents(new DomesticationListener(), this);
         getServer().getPluginManager().registerEvents(new LevelManager(), this);
         getServer().getPluginManager().registerEvents(new CombatListener(), this);
@@ -94,28 +95,23 @@ public final class MyWolfs extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new WolfSafetyListener(), this);
         getServer().getPluginManager().registerEvents(new UpgradeListener(), this);
         getServer().getPluginManager().registerEvents(new FoxListener(), this);
-        getServer().getPluginManager().registerEvents(new DuelListener(), this);
-        getServer().getPluginManager().registerEvents(updateChecker, this);
-        getServer().getPluginManager().registerEvents(new GUIListener(), this);
         getServer().getPluginManager().registerEvents(new ParrotListener(), this);
+        getServer().getPluginManager().registerEvents(new DuelListener(), this);
+        getServer().getPluginManager().registerEvents(new GUIListener(), this);
 
-        // Command Reg
+        // 7. Register Command
         this.getCommand("wolfs").setExecutor(new WolfsCommand());
 
-        // --- SCOREBOARD CACHE UPDATER ---
-        // SQLite saves data instantly, so we only need to update the scoreboard cache periodically.
+        // 8. Setup Update Checker
+        UpdateChecker updateChecker = new UpdateChecker(this, "mywolfs");
+        getServer().getPluginManager().registerEvents(updateChecker, this);
+        updateChecker.checkForUpdates();
+
+        // 9. Scoreboard Cache Updater
         int intervalMinutes = getConfig().getInt("settings.scoreboard_update_interval_minutes", 5);
         long ticks = intervalMinutes * 60L * 20L;
-
         ScoreboardManager.updateCache();
-        Bukkit.getScheduler().runTaskTimer(this, () -> {
-            ScoreboardManager.updateCache();
-        }, ticks, ticks);
-
-        // Starts companion buffs tasks
-        CompanionBuffManager.startAllTasks(this);
-
-        updateChecker.checkForUpdates();
+        Bukkit.getScheduler().runTaskTimer(this, ScoreboardManager::updateCache, ticks, ticks);
 
         getLogger().info("MyWolfs enabled successfully!");
     }

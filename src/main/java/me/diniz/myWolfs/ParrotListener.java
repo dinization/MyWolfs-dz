@@ -14,8 +14,8 @@ public class ParrotListener implements Listener {
             SupportUtils.handleVanillaTaming(
                     parrot,
                     "PARROT",
-                    MyWolfs.KEY_PARROT_OWNER,
-                    MyWolfs.KEY_PARROT_NAME,
+                    MyWolfs.KEY_SUPPORT_OWNER,
+                    MyWolfs.KEY_SUPPORT_NAME,
                     "settings.max_parrots",
                     "parrot_claimed"
             );
@@ -27,8 +27,8 @@ public class ParrotListener implements Listener {
         if (event.getEntity() instanceof org.bukkit.entity.Parrot) {
             SupportUtils.handleSupportDeath(
                     event.getEntity(),
-                    MyWolfs.KEY_PARROT_OWNER,
-                    MyWolfs.KEY_PARROT_NAME,
+                    MyWolfs.KEY_SUPPORT_OWNER,
+                    MyWolfs.KEY_SUPPORT_NAME,
                     "PARROT"
             );
         }

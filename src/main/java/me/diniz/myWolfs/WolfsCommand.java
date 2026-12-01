@@ -884,11 +884,8 @@ public class WolfsCommand implements CommandExecutor {
         // Update online pets first
         for (org.bukkit.entity.Entity entity : player.getWorld().getEntities()) {
             String owner = null;
-            if (type.equals("FOX") && entity instanceof org.bukkit.entity.Fox) {
-                owner = entity.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
-            } else if (type.equals("PARROT") && entity instanceof org.bukkit.entity.Parrot) {
-                owner = entity.getPersistentDataContainer().get(MyWolfs.KEY_PARROT_OWNER, PersistentDataType.STRING);
-            }
+            owner = entity.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
+
 
             if (player.getUniqueId().toString().equals(owner)) {
                 SupportDataManager.updateSupport(entity, type);
@@ -937,16 +934,10 @@ public class WolfsCommand implements CommandExecutor {
 
         // Search for the entity in the world
         for (org.bukkit.entity.Entity entity : player.getWorld().getEntities()) {
-            String ownerUUID = null;
-            String entityName = null;
+            if (entity instanceof Wolf) continue;
 
-            if (type.equals("FOX") && entity instanceof org.bukkit.entity.Fox) {
-                ownerUUID = entity.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
-                entityName = entity.getPersistentDataContainer().get(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING);
-            } else if (type.equals("PARROT") && entity instanceof org.bukkit.entity.Parrot) {
-                ownerUUID = entity.getPersistentDataContainer().get(MyWolfs.KEY_PARROT_OWNER, PersistentDataType.STRING);
-                entityName = entity.getPersistentDataContainer().get(MyWolfs.KEY_PARROT_NAME, PersistentDataType.STRING);
-            }
+            String ownerUUID = entity.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
+            String entityName = entity.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING);
 
             if (playerUUID.equals(ownerUUID) && oldName.equalsIgnoreCase(entityName)) {
                 targetEntity = entity;
@@ -965,11 +956,7 @@ public class WolfsCommand implements CommandExecutor {
         }
 
         // Update PDC
-        if (type.equals("FOX")) {
-            targetEntity.getPersistentDataContainer().set(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING, newName);
-        } else if (type.equals("PARROT")) {
-            targetEntity.getPersistentDataContainer().set(MyWolfs.KEY_PARROT_NAME, PersistentDataType.STRING, newName);
-        }
+        targetEntity.getPersistentDataContainer().set(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING, newName);
 
         targetEntity.customName(net.kyori.adventure.text.Component.text(newName));
         SupportDataManager.saveSupport(targetEntity, player.getUniqueId(), type);

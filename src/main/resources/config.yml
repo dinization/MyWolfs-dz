@@ -92,7 +92,9 @@ settings:
 
   # Companions Settings:
   max_foxes: 3
+  max_parrots: 2
   fox_call_cooldown_seconds: 20
+  parrot_call_cooldown_seconds: 20
 
   # Duel Settings
   duels_enabled: true  # Set to false to completely disable the duel system on the server.

@@ -30,11 +30,9 @@ public class SupportDataManager {
             String name = "Pet";
 
             // Gets the correct name depending on the type
-            if (type.equals("FOX")) {
-                name = support.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING, "Fox");
-            } else if (type.equals("PARROT")) {
-                name = support.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_PARROT_NAME, PersistentDataType.STRING, "Parrot");
-            }
+
+            name = support.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING, "Fox");
+
 
             pstmt.setString(1, uuid);
             pstmt.setString(2, ownerUUID.toString());
@@ -57,13 +55,10 @@ public class SupportDataManager {
     public static void updateSupport(Entity support, String type) {
         UUID ownerUUID = null;
 
-        if (type.equals("FOX")) {
-            String ownerStr = support.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
-            if (ownerStr != null) ownerUUID = UUID.fromString(ownerStr);
-        } else if (type.equals("PARROT")) {
-            String ownerStr = support.getPersistentDataContainer().get(MyWolfs.KEY_PARROT_OWNER, PersistentDataType.STRING);
-            if (ownerStr != null) ownerUUID = UUID.fromString(ownerStr);
-        }
+
+        String ownerStr = support.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
+        if (ownerStr != null) ownerUUID = UUID.fromString(ownerStr);
+
 
         if (ownerUUID != null) {
             saveSupport(support, ownerUUID, type);

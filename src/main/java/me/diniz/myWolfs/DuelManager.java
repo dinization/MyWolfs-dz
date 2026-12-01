@@ -31,8 +31,7 @@ public class DuelManager {
         public final List<UUID> player2Wolves = new ArrayList<>();
         public final List<UUID> player1Supports = new ArrayList<>();
         public final List<UUID> player2Supports = new ArrayList<>();
-        public final List<UUID> ghostWolves = new ArrayList<>();
-        public final List<UUID> ghostSupports = new ArrayList<>();
+        public final List<UUID> ghostPets = new ArrayList<>();
 
         public final Map<UUID, Double> savedHealth = new HashMap<>();
 
@@ -317,7 +316,7 @@ public class DuelManager {
                 }
 
                 for (UUID wolfId : session.player1Wolves) {
-                    if (session.ghostWolves.contains(wolfId)) continue;
+                    if (session.ghostPets.contains(wolfId)) continue;
                     Wolf wolf = (Wolf) Bukkit.getEntity(wolfId);
                     if (wolf != null && wolf.isValid() && wolf.getHealth() > 0) {
                         if (wolf.getTarget() == null || !wolf.getTarget().isValid()) {
@@ -328,7 +327,7 @@ public class DuelManager {
                 }
 
                 for (UUID wolfId : session.player2Wolves) {
-                    if (session.ghostWolves.contains(wolfId)) continue;
+                    if (session.ghostPets.contains(wolfId)) continue;
                     Wolf wolf = (Wolf) Bukkit.getEntity(wolfId);
                     if (wolf != null && wolf.isValid() && wolf.getHealth() > 0) {
                         if (wolf.getTarget() == null || !wolf.getTarget().isValid()) {
@@ -375,38 +374,42 @@ public class DuelManager {
         return closest;
     }
 
-    public static void defeatWolf(Wolf wolf, DuelSession session) {
-        wolf.getWorld().spawnParticle(org.bukkit.Particle.EXPLOSION, wolf.getLocation(), 10);
-        wolf.getWorld().spawnParticle(org.bukkit.Particle.HEART, wolf.getLocation(), 5);
+    public static void defeatPet(LivingEntity pet, DuelSession session, String type) {
+        // Particles
+        pet.getWorld().spawnParticle(org.bukkit.Particle.EXPLOSION, pet.getLocation(), 10);
+        pet.getWorld().spawnParticle(org.bukkit.Particle.HEART, pet.getLocation(), 5);
 
-        session.ghostWolves.add(wolf.getUniqueId());
-        wolf.setHealth(wolf.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
-        sendToLimbo(wolf);
+        // Update session lists
+        session.ghostPets.add(pet.getUniqueId()); // Using ghostPets for all pets for simplicity
+        session.player1Supports.remove(pet.getUniqueId());
+        session.player2Supports.remove(pet.getUniqueId());
+        session.ghostPets.add(pet.getUniqueId());
 
-        if (wolf.getOwner() instanceof Player owner) {
-            String wolfName = "Wolf";
-            if (wolf.customName() != null) {
-                wolfName = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(wolf.customName());
-            }
-            MyWolfs.getInstance().sendConfigMessage(owner, "duel_wolf_defeated", "%name%", wolfName);
+        // Restore health and send to limbo
+        pet.setHealth(pet.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
+        sendToLimbo(pet);
+
+        // Notify Owner
+        String ownerUUID = null;
+        if (pet instanceof Wolf wolf) {
+            ownerUUID = wolf.getOwner() != null ? wolf.getOwner().getUniqueId().toString() : null;
+        } else {
+            ownerUUID = pet.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
         }
-    }
 
-    public static void defeatSupport(Fox fox, DuelSession session) {
-        fox.getWorld().spawnParticle(org.bukkit.Particle.EXPLOSION, fox.getLocation(), 10);
-        fox.getWorld().spawnParticle(org.bukkit.Particle.HEART, fox.getLocation(), 5);
-
-        session.player1Supports.remove(fox.getUniqueId());
-        session.player2Supports.remove(fox.getUniqueId());
-        session.ghostSupports.add(fox.getUniqueId());
-        fox.setHealth(fox.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
-        sendToLimbo(fox);
-
-        String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
         if (ownerUUID != null) {
             Player owner = Bukkit.getPlayer(UUID.fromString(ownerUUID));
             if (owner != null) {
-                MyWolfs.getInstance().sendConfigMessage(owner, "duel_support_defeated");
+                // Use the specific message based on type
+                if (type.equals("WOLF")) {
+                    String wolfName = "Wolf";
+                    if (pet.customName() != null) {
+                        wolfName = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(pet.customName());
+                    }
+                    MyWolfs.getInstance().sendConfigMessage(owner, "duel_wolf_defeated", "%name%", wolfName);
+                } else {
+                    MyWolfs.getInstance().sendConfigMessage(owner, "duel_support_defeated");
+                }
             }
         }
     }
@@ -457,7 +460,7 @@ public class DuelManager {
             if (i < maxWolves) {
                 targetList.add(wolf.getUniqueId());
             } else {
-                session.ghostWolves.add(wolf.getUniqueId());
+                session.ghostPets.add(wolf.getUniqueId());
                 // Wait, in the preparation phase, we don't send to limbo yet.
                 // We only send to limbo if the duel actually starts.
                 // Let's just mark them as ghosts, and we will send them to limbo in startCombat.
@@ -541,10 +544,10 @@ public class DuelManager {
 
                 restorePets(session.player1Wolves, session);
                 restorePets(session.player2Wolves, session);
-                restorePets(session.ghostWolves, session);
+                restorePets(session.ghostPets, session);
                 restorePets(session.player1Supports, session);
                 restorePets(session.player2Supports, session);
-                restorePets(session.ghostSupports, session);
+                restorePets(session.ghostPets, session);
 
                 new BukkitRunnable() {
                     @Override
@@ -608,7 +611,7 @@ public class DuelManager {
         List<UUID> allPets = new ArrayList<>();
         allPets.addAll(session.player1Wolves);
         allPets.addAll(session.player2Wolves);
-        allPets.addAll(session.ghostWolves);
+        allPets.addAll(session.ghostPets);
         allPets.addAll(session.player1Supports);
         allPets.addAll(session.player2Supports);
 
@@ -678,10 +681,10 @@ public class DuelManager {
         Set<UUID> all = new HashSet<>();
         all.addAll(session.player1Wolves);
         all.addAll(session.player2Wolves);
-        all.addAll(session.ghostWolves);
+        all.addAll(session.ghostPets);
         all.addAll(session.player1Supports);
         all.addAll(session.player2Supports);
-        all.addAll(session.ghostSupports);
+        all.addAll(session.ghostPets);
 
         for (UUID uuid : all) {
             if (Bukkit.getEntity(uuid) instanceof LivingEntity living) {
