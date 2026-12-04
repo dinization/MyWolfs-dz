@@ -75,8 +75,6 @@ public final class MyWolfs extends JavaPlugin {
         DatabaseManager.setup();
 
         // 3. Run Data Migrations
-        DataMigrationManager migrationManager = new DataMigrationManager();
-        getServer().getPluginManager().registerEvents(migrationManager, this);
         DataMigrationManager.runAllMigrations(this);
 
         // 4. Setup Data Managers (Triggers YAML to SQL migration)

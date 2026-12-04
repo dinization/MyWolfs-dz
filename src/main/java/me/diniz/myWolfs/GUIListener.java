@@ -70,6 +70,8 @@ public class GUIListener implements Listener {
                     GUIManager.openWolfList(player, targetPage);
                 } else if (holder.getGuiType().equals("fox_list")) {
                     GUIManager.openFoxList(player, targetPage);
+                } else if (holder.getGuiType().equals("parrot_list")) {
+                    GUIManager.openParrotList(player, targetPage);
                 } else if (holder.getGuiType().equals("duel_wolf_list") ||
                         holder.getGuiType().equals("duel_fox_list")) {
                     DuelManager.setTransitioning(player.getUniqueId());
@@ -184,6 +186,39 @@ public class GUIListener implements Listener {
                     Bukkit.dispatchCommand(player, "wolfs foxcall " + foxName);
                 }
             }
+            return;
+        }
+        //endregion
+
+        //region PARROT ACTIONS
+        if (action.equals("open_parrots")) {
+            GUIManager.openParrotList(player, 0);
+            return;
+        }
+
+        if (action.equals("select_parrot")) {
+            String parrotUUID = pdc.get(MyWolfs.KEY_GUI_PET_UUID, PersistentDataType.STRING);
+            if (parrotUUID != null) {
+                GUIManager.openParrotActions(player, parrotUUID);
+            }
+            return;
+        }
+
+        if (action.equals("call_parrot")) {
+            String parrotUUID = pdc.get(MyWolfs.KEY_GUI_PET_UUID, PersistentDataType.STRING);
+            if (parrotUUID != null) {
+                Map<String, Object> data = SupportDataManager.getSupportDataFromDB(parrotUUID);
+                if (data != null) {
+                    String parrotName = (String) data.get("name");
+                    player.closeInventory();
+                    Bukkit.dispatchCommand(player, "wolfs parrotcall " + parrotName);
+                }
+            }
+            return;
+        }
+
+        if (action.equals("back_parrots")) {
+            GUIManager.openParrotList(player, 0);
             return;
         }
         //endregion

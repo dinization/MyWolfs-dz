@@ -380,19 +380,20 @@ public class DuelManager {
         pet.getWorld().spawnParticle(org.bukkit.Particle.HEART, pet.getLocation(), 5);
 
         // Update session lists
-        session.ghostPets.add(pet.getUniqueId()); // Using ghostPets for all pets for simplicity
+        session.ghostPets.add(pet.getUniqueId());
         session.player1Supports.remove(pet.getUniqueId());
         session.player2Supports.remove(pet.getUniqueId());
-        session.ghostPets.add(pet.getUniqueId());
 
         // Restore health and send to limbo
-        pet.setHealth(pet.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
+        if (pet.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH) != null) {
+            pet.setHealth(pet.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
+        }
         sendToLimbo(pet);
 
         // Notify Owner
         String ownerUUID = null;
         if (pet instanceof Wolf wolf) {
-            ownerUUID = wolf.getOwner() != null ? wolf.getOwner().getUniqueId().toString() : null;
+            ownerUUID = (wolf.getOwner() != null) ? wolf.getOwner().getUniqueId().toString() : null;
         } else {
             ownerUUID = pet.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
         }
@@ -429,12 +430,16 @@ public class DuelManager {
         double searchRadius = MyWolfs.getInstance().getConfig().getInt("settings.duel_wolf_search_radius", 30);
         double radiusSquared = searchRadius * searchRadius;
 
-        for (Fox fox : player.getWorld().getEntitiesByClass(Fox.class)) {
-            String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
-            if (player.getUniqueId().toString().equals(ownerUUID)) {
-                if (fox.getLocation().distanceSquared(player.getLocation()) <= radiusSquared) {
-                    targetList.add(fox.getUniqueId());
-                    session.savedHealth.put(fox.getUniqueId(), fox.getHealth());
+        // Iterate through all nearby entities
+        for (org.bukkit.entity.Entity entity : player.getNearbyEntities(searchRadius, searchRadius, searchRadius)) {
+            // Check if the entity has the generic support owner key
+            String ownerUUID = entity.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
+
+            if (ownerUUID != null && ownerUUID.equals(player.getUniqueId().toString())) {
+                // It's a support pet owned by the player and within the radius (getNearbyEntities already filters the radius)
+                targetList.add(entity.getUniqueId());
+                if (entity instanceof org.bukkit.entity.LivingEntity living) {
+                    session.savedHealth.put(entity.getUniqueId(), living.getHealth());
                 }
             }
         }
@@ -583,13 +588,13 @@ public class DuelManager {
                     wolf.setAngry(false);
                     wolf.setTarget(null);
                     wolf.teleport(owner.getLocation());
-                } else if (pet instanceof Fox fox) {
-                    String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
+                } else {
+                    // Generic handling for all other supports (Fox, Parrot, etc.)
+                    String ownerUUID = pet.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
                     if (ownerUUID != null) {
                         Player owner = Bukkit.getPlayer(UUID.fromString(ownerUUID));
                         if (owner != null && owner.isOnline()) {
-                            fox.teleport(owner.getLocation());
-                            fox.setSitting(true);
+                            pet.teleport(owner.getLocation());
                         }
                     }
                 }

@@ -929,39 +929,43 @@ public class WolfsCommand implements CommandExecutor {
         String oldName = args[1];
         String newName = args[2];
 
-        org.bukkit.entity.Entity targetEntity = null;
-        String playerUUID = player.getUniqueId().toString();
+        // 1. Find the pet UUID in the database (the source of truth)
+        String uuidStr = SupportDataManager.getSupportUUIDByOwnerAndName(player, oldName, type);
 
-        // Search for the entity in the world
-        for (org.bukkit.entity.Entity entity : player.getWorld().getEntities()) {
-            if (entity instanceof Wolf) continue;
-
-            String ownerUUID = entity.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
-            String entityName = entity.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING);
-
-            if (playerUUID.equals(ownerUUID) && oldName.equalsIgnoreCase(entityName)) {
-                targetEntity = entity;
-                break;
-            }
-        }
-
-        if (targetEntity == null) {
+        if (uuidStr == null) {
             MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_not_found");
             return;
         }
 
+        // 2. Check if the new name is already taken
         if (SupportDataManager.isNameTakenInDB(player, newName, type)) {
             MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_name_in_use", "%name%", newName);
             return;
         }
 
-        // Update PDC
+        // 3. Find the entity in the world to update its visual name
+        UUID entityUUID = UUID.fromString(uuidStr);
+        org.bukkit.entity.Entity targetEntity = Bukkit.getEntity(entityUUID);
+
+        if (targetEntity == null || !targetEntity.isValid()) {
+            // If the pet is not found in the world, check if it's a parrot on the shoulder
+            if (type.equals("PARROT")) {
+                MyWolfs.getInstance().sendConfigMessage(player, "parrot_on_shoulder_cannot_rename");
+            } else {
+                MyWolfs.getInstance().sendConfigMessage(player, "support_must_be_loaded");
+            }
+            return;
+        }
+
+        // 4. Update the PDC
         targetEntity.getPersistentDataContainer().set(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING, newName);
 
+        // 5. Update the visual name
         targetEntity.customName(net.kyori.adventure.text.Component.text(newName));
+
+        // 6. Save to database (updates the `name` column in the `supports` table)
         SupportDataManager.saveSupport(targetEntity, player.getUniqueId(), type);
 
         MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_renamed", "%name%", newName);
     }
-    //endregion
 }

@@ -265,6 +265,8 @@ messages:
   # --- Supports ---
   support_died: "<red>Your %type% %name% has died and was lost."
   support_limit_reached: "<red>You have reached the maximum number of %type% (%max%)!"
+  support_must_be_loaded: "<red>This pet must be loaded in the world to be renamed. Try calling it first."
+  parrot_on_shoulder_cannot_rename: "<red>You cannot rename a parrot while it is sitting on your shoulder. Make it fly off first (sneak or jump)."
 
   # --- Foxes ---
   fox_adoption_available: "<gold>A baby fox trusts you! <yellow>Right-click it with Raw Chicken to claim it."
@@ -414,6 +416,8 @@ messages:
   gui_main_title: "MyWolfs Menu"
   gui_wolves_btn: "<yellow>Your Wolves"
   gui_wolves_btn_lore: "<gray>Click to view your wolves."
+  gui_parrots_btn: "<yellow>Your Parrots"
+  gui_parrots_btn_lore: "<gray>Click to view your parrots."
   gui_foxes_btn: "<yellow>Your Foxes"
   gui_foxes_btn_lore: "<gray>Click to view your foxes."
   gui_close_btn: "<red>Close"
@@ -422,6 +426,9 @@ messages:
   gui_wolf_list_title: "Your Wolves - Page %page%"
   gui_wolf_item_name: "<yellow>%name% <gray>(Lv.%level%)"
   gui_wolf_item_lore: "<gray>Click to manage this wolf."
+  gui_parrot_list_title: "<dark_gray>Your Parrots - Page %page%"
+  gui_parrot_item_name: "<yellow>%name%"
+  gui_parrot_item_lore: "<gray>Click to manage this parrot."
 
   gui_prev_page: "<green>Previous Page"
   gui_prev_page_lore: "<gray>Go to page %page%"
@@ -465,13 +472,18 @@ messages:
   gui_fox_item_name: "<yellow>%name%"
   gui_fox_item_lore: "<gray>Click to manage this fox."
 
-  # --- GUI Fox Actions ---
+  # --- GUI Support Actions ---
   gui_fox_manage_title: "<dark_gray>Fox Management"
   gui_fox_info_name: "<yellow>%name%"
   gui_fox_info_lore_1: "<gray>World: <white>%world%"
   gui_fox_call_btn: "<yellow>Call Fox"
   gui_fox_call_lore: "<gray>Teleport to you."
   fox_not_loaded_use_command: "<red>This fox is not loaded. Please use <yellow>/wolfs foxcall <name></yellow> instead."
+  gui_parrot_manage_title: "<dark_gray>Parrot Management"
+  gui_parrot_info_name: "<yellow>%name%"
+  gui_parrot_info_lore_1: "<gray>World: <white>%world%"
+  gui_parrot_call_btn: "<yellow>Call Parrot"
+  gui_parrot_call_lore: "<gray>Teleport to you."
 
   # --- GUI Duel ---
   gui_duel_preview_title: "<dark_gray>Duel Preview: vs %opponent%"

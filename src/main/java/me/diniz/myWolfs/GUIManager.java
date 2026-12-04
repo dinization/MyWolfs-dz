@@ -27,14 +27,17 @@ public class GUIManager {
         Inventory inv = Bukkit.createInventory(new MyWolfsHolder("main"), 27, title);
 
         ItemStack wolvesBtn = createItem(Material.WOLF_SPAWN_EGG, "gui_wolves_btn", "gui_wolves_btn_lore");
+        ItemStack parrotsBtn = createItem(Material.PARROT_SPAWN_EGG, "gui_parrots_btn", "gui_parrots_btn_lore");
         ItemStack foxesBtn = createItem(Material.FOX_SPAWN_EGG, "gui_foxes_btn", "gui_foxes_btn_lore");
         ItemStack closeBtn = createItem(Material.BARRIER, "gui_close_btn", "gui_close_btn_lore");
 
         setGuiAction(wolvesBtn, "open_wolves");
+        setGuiAction(parrotsBtn, "open_parrots");
         setGuiAction(foxesBtn, "open_foxes");
         setGuiAction(closeBtn, "close");
 
         inv.setItem(11, wolvesBtn);
+        inv.setItem(13, parrotsBtn);
         inv.setItem(15, foxesBtn);
         inv.setItem(22, closeBtn);
 
@@ -289,6 +292,99 @@ public class GUIManager {
         setGuiAction(backBtn, "back_foxes");
 
         setPetUUID(callBtn, foxUUID);
+
+        inv.setItem(11, infoBtn);
+        inv.setItem(15, callBtn);
+        inv.setItem(22, backBtn);
+
+        player.openInventory(inv);
+    }
+    //endregion
+
+    //region PARROT LIST
+    public static void openParrotList(Player player, int page) {
+        Component title = MyWolfs.getInstance().getConfigComponent("gui_parrot_list_title", "%page%", String.valueOf(page + 1));
+        Inventory inv = Bukkit.createInventory(new MyWolfsHolder("parrot_list", page), 54, title);
+
+        List<String> parrotUUIDs = SupportDataManager.getPlayerSupports(player, "PARROT");
+
+        int itemsPerPage = 45;
+        int startIndex = page * itemsPerPage;
+        int endIndex = Math.min(startIndex + itemsPerPage, parrotUUIDs.size());
+
+        for (int i = startIndex; i < endIndex; i++) {
+            String uuidStr = parrotUUIDs.get(i);
+            Map<String, Object> data = SupportDataManager.getSupportDataFromDB(uuidStr);
+
+            if (data != null) {
+                String name = (String) data.get("name");
+
+                ItemStack parrotItem = createItem(Material.PARROT_SPAWN_EGG, "gui_parrot_item_name", "gui_parrot_item_lore",
+                        "%name%", name);
+
+                setGuiAction(parrotItem, "select_parrot");
+                setPetUUID(parrotItem, uuidStr);
+
+                inv.setItem(i - startIndex, parrotItem);
+            }
+        }
+
+        // Navigation
+        if (page > 0) {
+            ItemStack prevBtn = createItem(Material.ARROW, "gui_prev_page", "gui_prev_page_lore",
+                    "%page%", String.valueOf(page));
+            setGuiAction(prevBtn, "prev_page");
+            setGuiPage(prevBtn, page - 1);
+            inv.setItem(45, prevBtn);
+        }
+
+        if (endIndex < parrotUUIDs.size()) {
+            ItemStack nextBtn = createItem(Material.ARROW, "gui_next_page", "gui_next_page_lore",
+                    "%page%", String.valueOf(page + 2));
+            setGuiAction(nextBtn, "next_page");
+            setGuiPage(nextBtn, page + 1);
+            inv.setItem(53, nextBtn);
+        }
+
+        ItemStack backBtn = createItem(Material.BARRIER, "gui_back_btn", "gui_back_btn_lore");
+        setGuiAction(backBtn, "back_main");
+        inv.setItem(49, backBtn);
+
+        player.openInventory(inv);
+    }
+    //endregion
+
+    //region PARROT ACTIONS
+    public static void openParrotActions(Player player, String parrotUUID) {
+        Component title = MyWolfs.getInstance().getConfigComponent("gui_parrot_manage_title");
+        Inventory inv = Bukkit.createInventory(new MyWolfsHolder("parrot_actions"), 27, title);
+
+        Map<String, Object> data = SupportDataManager.getSupportDataFromDB(parrotUUID);
+        if (data == null) {
+            player.closeInventory();
+            return;
+        }
+
+        String name = (String) data.get("name");
+        String world = (String) data.get("world");
+
+        ItemStack infoBtn = new ItemStack(Material.PAPER);
+        ItemMeta infoMeta = infoBtn.getItemMeta();
+        infoMeta.displayName(MyWolfs.getInstance().getConfigComponent("gui_parrot_info_name", "%name%", name));
+
+        List<Component> lore = new ArrayList<>();
+        lore.add(MyWolfs.getInstance().getConfigComponent("gui_parrot_info_lore_1", "%world%", world));
+        infoMeta.lore(lore);
+        infoBtn.setItemMeta(infoMeta);
+
+        ItemStack callBtn = createItem(Material.COMPASS, "gui_parrot_call_btn", "gui_parrot_call_lore");
+        ItemStack backBtn = createItem(Material.BARRIER, "gui_back_btn", "gui_back_btn_lore");
+
+        setGuiAction(infoBtn, "no_action");
+        setGuiAction(callBtn, "call_parrot");
+        setGuiAction(backBtn, "back_parrots");
+
+        setPetUUID(callBtn, parrotUUID);
 
         inv.setItem(11, infoBtn);
         inv.setItem(15, callBtn);
