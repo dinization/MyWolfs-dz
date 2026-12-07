@@ -74,15 +74,20 @@ public class FoxListener implements Listener {
     public static void setupAdoptedFox(Fox fox, Player owner) {
         // Force the fox to trust the owner (vanilla requirement for spawned foxes)
         fox.setFirstTrustedPlayer(owner);
-        // Generate a unique name (Fox, Fox-2, etc.)
+
+        // Generate a unique name
         String uniqueName = SupportUtils.generateUniqueName(owner, "FOX", "Fox");
-        fox.getPersistentDataContainer().set(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING, uniqueName);
+
+        // Set PDC keys (NAME AND OWNER)
+        var pdc = fox.getPersistentDataContainer();
+        pdc.set(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING, owner.getUniqueId().toString());
+        pdc.set(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING, uniqueName);
 
         // Set visual CustomName
         fox.customName(net.kyori.adventure.text.Component.text(uniqueName));
         fox.setCustomNameVisible(true);
 
-        // Save the fox to the database (this also saves the owner to PDC)
+        // Save the fox to the database
         SupportDataManager.saveSupport(fox, owner.getUniqueId(), "FOX");
     }
 

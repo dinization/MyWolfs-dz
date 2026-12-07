@@ -109,24 +109,19 @@ public class CompanionBuffManager {
         for (Entity entity : player.getNearbyEntities(32, 32, 32)) {
             if (entity instanceof Fox fox) {
                 var pdc = fox.getPersistentDataContainer();
+                boolean hasOldOwner = pdc.has(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
 
-                // Check for the old key
-                if (pdc.has(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING)) {
+                if (hasOldOwner) {
                     String ownerUUID = pdc.get(MyWolfs.KEY_FOX_OWNER, PersistentDataType.STRING);
                     String foxName = pdc.get(MyWolfs.KEY_FOX_NAME, PersistentDataType.STRING);
 
-                    // Copy to new generic keys
                     if (ownerUUID != null) pdc.set(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING, ownerUUID);
                     if (foxName != null) pdc.set(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING, foxName);
 
-                    // Remove old keys
                     pdc.remove(MyWolfs.KEY_FOX_OWNER);
                     pdc.remove(MyWolfs.KEY_FOX_NAME);
-
-                    MyWolfs.getInstance().getLogger().info("Lazily migrated legacy Fox PDC for " + fox.getUniqueId());
                 }
             }
         }
-    }
-    //endregion
+    }//endregion
 }

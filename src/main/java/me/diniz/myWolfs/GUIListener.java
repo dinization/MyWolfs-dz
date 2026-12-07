@@ -44,7 +44,11 @@ public class GUIListener implements Listener {
             return;
         }
         if (action.equals("open_foxes")) {
-            GUIManager.openFoxList(player, 0);
+            GUIManager.openSupportList(player, "FOX", 0);
+            return;
+        }
+        if (action.equals("open_parrots")) {
+            GUIManager.openSupportList(player, "PARROT", 0);
             return;
         }
         if (action.equals("back_main")) {
@@ -58,27 +62,25 @@ public class GUIListener implements Listener {
             GUIManager.openWolfList(player, 0);
             return;
         }
-        if (action.equals("back_foxes")) {
-            GUIManager.openFoxList(player, 0);
-            return;
-        }
 
         if (action.equals("prev_page") || action.equals("next_page")) {
             Integer targetPage = pdc.get(MyWolfs.KEY_GUI_PAGE, PersistentDataType.INTEGER);
             if (targetPage != null) {
-                if (holder.getGuiType().equals("wolf_list")) {
+                String guiType = holder.getGuiType();
+
+                if (guiType.equals("wolf_list")) {
                     GUIManager.openWolfList(player, targetPage);
-                } else if (holder.getGuiType().equals("fox_list")) {
-                    GUIManager.openFoxList(player, targetPage);
-                } else if (holder.getGuiType().equals("parrot_list")) {
-                    GUIManager.openParrotList(player, targetPage);
-                } else if (holder.getGuiType().equals("duel_wolf_list") ||
-                        holder.getGuiType().equals("duel_fox_list")) {
+                } else if (guiType.equals("fox_list")) {
+                    GUIManager.openSupportList(player, "FOX", targetPage);
+                } else if (guiType.equals("parrot_list")) {
+                    GUIManager.openSupportList(player, "PARROT", targetPage);
+                } else if (guiType.startsWith("duel_") && guiType.endsWith("_list")) {
+                    // Extract the type (e.g., "duel_wolf_list" -> "WOLF")
+                    String type = guiType.substring(5, guiType.length() - 5).toUpperCase();
                     DuelManager.setTransitioning(player.getUniqueId());
                     DuelManager.DuelSession session = DuelManager.getSession(player);
                     if (session != null) {
-                        boolean isWolves = holder.getGuiType().equals("duel_wolf_list");
-                        GUIManager.openDuelPetList(player, session, isWolves, targetPage);
+                        GUIManager.openDuelPetList(player, session, type, targetPage);
                     }
                 }
             }
@@ -167,58 +169,35 @@ public class GUIListener implements Listener {
         }
         //endregion
 
-        //region FOX ACTIONS
-        if (action.equals("select_fox")) {
-            String foxUUID = pdc.get(MyWolfs.KEY_GUI_PET_UUID, PersistentDataType.STRING);
-            if (foxUUID != null) {
-                GUIManager.openFoxActions(player, foxUUID);
+        //region SUPPORT ACTIONS
+        if (action.equals("select_support")) {
+            String uuid = pdc.get(MyWolfs.KEY_GUI_PET_UUID, PersistentDataType.STRING);
+            String type = pdc.get(MyWolfs.KEY_GUI_TYPE, PersistentDataType.STRING);
+            if (uuid != null && type != null) {
+                GUIManager.openSupportActions(player, type, uuid);
             }
             return;
         }
 
-        if (action.equals("call_fox")) {
-            String foxUUID = pdc.get(MyWolfs.KEY_GUI_PET_UUID, PersistentDataType.STRING);
-            if (foxUUID != null) {
-                Map<String, Object> data = SupportDataManager.getSupportDataFromDB(foxUUID);
+        if (action.equals("back_support_list")) {
+            String type = pdc.get(MyWolfs.KEY_GUI_TYPE, PersistentDataType.STRING);
+            if (type != null) {
+                GUIManager.openSupportList(player, type, 0);
+            }
+            return;
+        }
+
+        if (action.equals("call_support")) {
+            String uuid = pdc.get(MyWolfs.KEY_GUI_PET_UUID, PersistentDataType.STRING);
+            String type = pdc.get(MyWolfs.KEY_GUI_TYPE, PersistentDataType.STRING);
+            if (uuid != null && type != null) {
+                Map<String, Object> data = SupportDataManager.getSupportDataFromDB(uuid);
                 if (data != null) {
-                    String foxName = (String) data.get("name");
+                    String name = (String) data.get("name");
                     player.closeInventory();
-                    Bukkit.dispatchCommand(player, "wolfs foxcall " + foxName);
+                    Bukkit.dispatchCommand(player, "wolfs " + type.toLowerCase() + "call " + name);
                 }
             }
-            return;
-        }
-        //endregion
-
-        //region PARROT ACTIONS
-        if (action.equals("open_parrots")) {
-            GUIManager.openParrotList(player, 0);
-            return;
-        }
-
-        if (action.equals("select_parrot")) {
-            String parrotUUID = pdc.get(MyWolfs.KEY_GUI_PET_UUID, PersistentDataType.STRING);
-            if (parrotUUID != null) {
-                GUIManager.openParrotActions(player, parrotUUID);
-            }
-            return;
-        }
-
-        if (action.equals("call_parrot")) {
-            String parrotUUID = pdc.get(MyWolfs.KEY_GUI_PET_UUID, PersistentDataType.STRING);
-            if (parrotUUID != null) {
-                Map<String, Object> data = SupportDataManager.getSupportDataFromDB(parrotUUID);
-                if (data != null) {
-                    String parrotName = (String) data.get("name");
-                    player.closeInventory();
-                    Bukkit.dispatchCommand(player, "wolfs parrotcall " + parrotName);
-                }
-            }
-            return;
-        }
-
-        if (action.equals("back_parrots")) {
-            GUIManager.openParrotList(player, 0);
             return;
         }
         //endregion
@@ -241,7 +220,7 @@ public class GUIListener implements Listener {
             DuelManager.DuelSession session = DuelManager.getSession(player);
             if (session != null) {
                 DuelManager.setTransitioning(player.getUniqueId());
-                GUIManager.openDuelPetList(player, session, true, 0);
+                GUIManager.openDuelPetList(player, session, "WOLF", 0);
             }
             return;
         }
@@ -249,7 +228,15 @@ public class GUIListener implements Listener {
             DuelManager.DuelSession session = DuelManager.getSession(player);
             if (session != null) {
                 DuelManager.setTransitioning(player.getUniqueId());
-                GUIManager.openDuelPetList(player, session, false, 0);
+                GUIManager.openDuelPetList(player, session, "FOX", 0);
+            }
+            return;
+        }
+        if (action.equals("duel_view_parrots")) {
+            DuelManager.DuelSession session = DuelManager.getSession(player);
+            if (session != null) {
+                DuelManager.setTransitioning(player.getUniqueId());
+                GUIManager.openDuelPetList(player, session, "PARROT", 0);
             }
             return;
         }

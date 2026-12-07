@@ -25,7 +25,7 @@ public class WolfStatsManager {
         String rankSpeed = pdc.getOrDefault(MyWolfs.KEY_RANK_SPEED, PersistentDataType.STRING, "C");
         String rankArmor = pdc.getOrDefault(MyWolfs.KEY_RANK_ARMOR, PersistentDataType.STRING, "C");
 
-        // 2. Get RNG multipliers from PDC (defaults to 1.0 for old wolves)
+        // 2. Get RNG multipliers from PDC
         double rngHealth = pdc.getOrDefault(MyWolfs.KEY_STAT_HEALTH_MULT, PersistentDataType.DOUBLE, 1.0);
         double rngDamage = pdc.getOrDefault(MyWolfs.KEY_STAT_DAMAGE_MULT, PersistentDataType.DOUBLE, 1.0);
         double rngSpeed = pdc.getOrDefault(MyWolfs.KEY_STAT_SPEED_MULT, PersistentDataType.DOUBLE, 1.0);
@@ -33,6 +33,7 @@ public class WolfStatsManager {
 
         // 3. Get Variant Bonuses and Level Scales from config
         String variantKey = wolf.getVariant().getKey().getKey();
+
         double flatHealth = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".health_flat", 0.0);
         double flatDamage = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".damage_flat", 0.0);
         double flatSpeed = plugin.getConfig().getDouble("rpg_stats_system.variants." + variantKey + ".speed_flat", 0.0);
@@ -83,10 +84,17 @@ public class WolfStatsManager {
         // Speed
         AttributeInstance attrSpeed = wolf.getAttribute(Attribute.MOVEMENT_SPEED);
         if (attrSpeed != null) {
+            // Remove vanilla modifiers (e.g., the taming speed reduction)
+            for (AttributeModifier modifier : new ArrayList<>(attrSpeed.getModifiers())) {
+                attrSpeed.removeModifier(modifier);
+            }
+
             double finalSpeed = (0.3 * rngSpeed) + flatSpeed + levelSpeedBonus;
             finalSpeed = Math.round(finalSpeed * 1000.0) / 1000.0;
             attrSpeed.setBaseValue(finalSpeed);
         }
+
+
 
         // Armor
         AttributeInstance attrArmor = wolf.getAttribute(Attribute.ARMOR);

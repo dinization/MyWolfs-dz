@@ -1,6 +1,7 @@
 package me.diniz.myWolfs;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Fox;
@@ -12,7 +13,6 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
-import net.kyori.adventure.text.format.NamedTextColor;
 
 import java.util.*;
 
@@ -29,20 +29,23 @@ public class DuelManager {
 
         public final List<UUID> player1Wolves = new ArrayList<>();
         public final List<UUID> player2Wolves = new ArrayList<>();
-        public final List<UUID> player1Supports = new ArrayList<>();
-        public final List<UUID> player2Supports = new ArrayList<>();
+
+        public final List<UUID> player1Foxes = new ArrayList<>();
+        public final List<UUID> player2Foxes = new ArrayList<>();
+
+        public final List<UUID> player1Parrots = new ArrayList<>();
+        public final List<UUID> player2Parrots = new ArrayList<>();
+
         public final List<UUID> ghostPets = new ArrayList<>();
 
         public final Map<UUID, Double> savedHealth = new HashMap<>();
 
-        // Preparation states
         public boolean isPreparing = false;
         public boolean p1Ready = false;
         public boolean p2Ready = false;
         public boolean isTimeoutActive = false;
-
-        // GUI References (to update the other player's screen)
         public int timeoutSeconds = 30;
+
         public Inventory p1Inventory;
         public Inventory p2Inventory;
 
@@ -63,10 +66,6 @@ public class DuelManager {
     private static final Map<UUID, DuelSession> activeSessions = new HashMap<>();
     private static final Map<UUID, DuelSession> playerInDuel = new HashMap<>();
     public static final Set<UUID> frozenPlayers = new HashSet<>();
-
-    /**
-     * Wolf UUID -> set of player UUIDs the wolf must not re-target.
-     */
     public static final Map<UUID, Set<UUID>> postDuelAggroLock = new HashMap<>();
 
     public static boolean isInDuel(Player player) {
@@ -83,9 +82,6 @@ public class DuelManager {
     //endregion
 
     //region PREPARATION & START
-    /**
-     * Prepares the duel, selects pets, freezes players, and opens the preview GUI.
-     */
     public static void prepareDuel(Player p1, Player p2) {
         DuelSession session = new DuelSession(p1, p2);
         session.isActive = true;
@@ -101,11 +97,13 @@ public class DuelManager {
         int maxWolves = MyWolfs.getInstance().getConfig().getInt("settings.max_duel_wolves", 3);
 
         selectWolves(p1, maxWolves, session, session.player1Wolves);
-        selectSupports(p1, session, session.player1Supports);
-        selectWolves(p2, maxWolves, session, session.player2Wolves);
-        selectSupports(p2, session, session.player2Supports);
+        selectFoxes(p1, session, session.player1Foxes);
+        selectParrots(p1, session, session.player1Parrots);
 
-        // Open GUIs
+        selectWolves(p2, maxWolves, session, session.player2Wolves);
+        selectFoxes(p2, session, session.player2Foxes);
+        selectParrots(p2, session, session.player2Parrots);
+
         GUIManager.openDuelPreview(p1, session);
         GUIManager.openDuelPreview(p2, session);
     }
@@ -124,7 +122,6 @@ public class DuelManager {
 
     public static void setTransitioning(UUID playerUUID) {
         transitioningPlayers.add(playerUUID);
-        // Remove after 2 ticks (100ms) to ensure the InventoryCloseEvent has passed
         Bukkit.getScheduler().runTaskLater(MyWolfs.getInstance(), () -> transitioningPlayers.remove(playerUUID), 2L);
     }
 
@@ -142,16 +139,12 @@ public class DuelManager {
 
         if (isP1 && !session.p1Ready) {
             session.p1Ready = true;
-            // Open Summary for P1
             GUIManager.openDuelSummary(player, session);
-            // Update P2's preview to show P1 is ready
             updatePreview(session.player2, session);
             startTimeoutIfNecessary(session);
         } else if (!isP1 && !session.p2Ready) {
             session.p2Ready = true;
-            // Open Summary for P2
             GUIManager.openDuelSummary(player, session);
-            // Update P1's preview to show P2 is ready
             updatePreview(session.player1, session);
             startTimeoutIfNecessary(session);
         }
@@ -166,10 +159,8 @@ public class DuelManager {
     private static void updatePreview(UUID targetUUID, DuelSession session) {
         Player target = Bukkit.getPlayer(targetUUID);
         if (target != null) {
-            // Only update if they are still in the preview phase (not ready yet)
             boolean isReady = session.player1.equals(targetUUID) ? session.p1Ready : session.p2Ready;
             if (!isReady && session.isPreparing) {
-                // Refresh their screen to show the green panes
                 GUIManager.openDuelPreview(target, session);
             }
         }
@@ -178,7 +169,7 @@ public class DuelManager {
     private static void startTimeoutIfNecessary(DuelSession session) {
         if (session.isTimeoutActive) return;
         session.isTimeoutActive = true;
-        session.timeoutSeconds = 30; // Reset counter
+        session.timeoutSeconds = 30;
 
         new BukkitRunnable() {
             @Override
@@ -190,27 +181,19 @@ public class DuelManager {
                 }
 
                 if (session.timeoutSeconds <= 0) {
-                    // Force ready
                     if (!session.p1Ready) session.p1Ready = true;
                     if (!session.p2Ready) session.p2Ready = true;
-
                     session.isPreparing = false;
                     startFinalCountdown(session);
                     cancel();
                     return;
                 }
 
-                // Update GUI titles every second
                 Player p1 = Bukkit.getPlayer(session.player1);
                 Player p2 = Bukkit.getPlayer(session.player2);
 
-                if (p1 != null && !session.p1Ready) {
-
-                    updatePlayerTitle(p1, session);
-                }
-                if (p2 != null && !session.p2Ready) {
-                    updatePlayerTitle(p2, session);
-                }
+                if (p1 != null && !session.p1Ready) updatePlayerTitle(p1, session);
+                if (p2 != null && !session.p2Ready) updatePlayerTitle(p2, session);
 
                 if (session.timeoutSeconds == 10) {
                     if (p1 != null && !session.p1Ready) MyWolfs.getInstance().sendConfigMessage(p1, "duel_timeout_warning");
@@ -226,7 +209,6 @@ public class DuelManager {
         Player p1 = Bukkit.getPlayer(session.player1);
         Player p2 = Bukkit.getPlayer(session.player2);
 
-        // Force open the Summary GUI for both
         if (p1 != null) GUIManager.openDuelSummary(p1, session);
         if (p2 != null) GUIManager.openDuelSummary(p2, session);
 
@@ -240,21 +222,17 @@ public class DuelManager {
                 }
 
                 if (timeLeft <= 0) {
-                    // Close GUIs
                     if (p1 != null) p1.closeInventory();
                     if (p2 != null) p2.closeInventory();
 
-                    // Unfreeze
                     if (p1 != null) unfreezePlayer(p1);
                     if (p2 != null) unfreezePlayer(p2);
 
-                    // Start Combat Logic
                     startCombat(session);
                     cancel();
                     return;
                 }
 
-                // Update title (to show countdown)
                 if (p1 != null) GUIManager.openDuelSummary(p1, session);
                 if (p2 != null) GUIManager.openDuelSummary(p2, session);
 
@@ -290,6 +268,7 @@ public class DuelManager {
     public static void startCombat(DuelSession session) {
         session.isFighting = true;
         createGlowTeams(session);
+
         for (UUID uuid : session.player1Wolves) {
             Wolf w = (Wolf) Bukkit.getEntity(uuid);
             if (w != null) WolfModeManager.setMode(w, WolfModeManager.Mode.AGGRESSIVE);
@@ -320,7 +299,7 @@ public class DuelManager {
                     Wolf wolf = (Wolf) Bukkit.getEntity(wolfId);
                     if (wolf != null && wolf.isValid() && wolf.getHealth() > 0) {
                         if (wolf.getTarget() == null || !wolf.getTarget().isValid()) {
-                            LivingEntity target = findNearestEnemy(wolf, p2, session.player2Supports);
+                            LivingEntity target = findNearestEnemy(wolf, p2, session);
                             if (target != null) wolf.setTarget(target);
                         }
                     }
@@ -331,7 +310,7 @@ public class DuelManager {
                     Wolf wolf = (Wolf) Bukkit.getEntity(wolfId);
                     if (wolf != null && wolf.isValid() && wolf.getHealth() > 0) {
                         if (wolf.getTarget() == null || !wolf.getTarget().isValid()) {
-                            LivingEntity target = findNearestEnemy(wolf, p1, session.player1Supports);
+                            LivingEntity target = findNearestEnemy(wolf, p1, session);
                             if (target != null) wolf.setTarget(target);
                         }
                     }
@@ -340,7 +319,7 @@ public class DuelManager {
         }.runTaskTimer(MyWolfs.getInstance(), 0L, 20L);
     }
 
-    private static LivingEntity findNearestEnemy(Wolf wolf, Player enemyPlayer, List<UUID> enemySupports) {
+    private static LivingEntity findNearestEnemy(Wolf wolf, Player enemyPlayer, DuelSession session) {
         LivingEntity closest = null;
         double closestDist = Double.MAX_VALUE;
 
@@ -360,7 +339,16 @@ public class DuelManager {
             }
         }
 
-        for (UUID supportId : enemySupports) {
+        List<UUID> allSupports = new ArrayList<>();
+        if (session.player1.equals(enemyPlayer.getUniqueId())) {
+            allSupports.addAll(session.player1Foxes);
+            allSupports.addAll(session.player1Parrots);
+        } else {
+            allSupports.addAll(session.player2Foxes);
+            allSupports.addAll(session.player2Parrots);
+        }
+
+        for (UUID supportId : allSupports) {
             org.bukkit.entity.Entity entity = Bukkit.getEntity(supportId);
             if (entity instanceof LivingEntity support && entity.isValid()) {
                 double distToSupport = wolf.getLocation().distanceSquared(support.getLocation());
@@ -375,22 +363,19 @@ public class DuelManager {
     }
 
     public static void defeatPet(LivingEntity pet, DuelSession session, String type) {
-        // Particles
         pet.getWorld().spawnParticle(org.bukkit.Particle.EXPLOSION, pet.getLocation(), 10);
         pet.getWorld().spawnParticle(org.bukkit.Particle.HEART, pet.getLocation(), 5);
 
-        // Update session lists
         session.ghostPets.add(pet.getUniqueId());
-        session.player1Supports.remove(pet.getUniqueId());
-        session.player2Supports.remove(pet.getUniqueId());
 
-        // Restore health and send to limbo
-        if (pet.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH) != null) {
-            pet.setHealth(pet.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
-        }
+        session.player1Foxes.remove(pet.getUniqueId());
+        session.player2Foxes.remove(pet.getUniqueId());
+        session.player1Parrots.remove(pet.getUniqueId());
+        session.player2Parrots.remove(pet.getUniqueId());
+
+        pet.setHealth(pet.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
         sendToLimbo(pet);
 
-        // Notify Owner
         String ownerUUID = null;
         if (pet instanceof Wolf wolf) {
             ownerUUID = (wolf.getOwner() != null) ? wolf.getOwner().getUniqueId().toString() : null;
@@ -401,7 +386,6 @@ public class DuelManager {
         if (ownerUUID != null) {
             Player owner = Bukkit.getPlayer(UUID.fromString(ownerUUID));
             if (owner != null) {
-                // Use the specific message based on type
                 if (type.equals("WOLF")) {
                     String wolfName = "Wolf";
                     if (pet.customName() != null) {
@@ -426,20 +410,31 @@ public class DuelManager {
         loc.getChunk().addPluginChunkTicket(MyWolfs.getInstance());
     }
 
-    private static void selectSupports(Player player, DuelSession session, List<UUID> targetList) {
+    private static void selectFoxes(Player player, DuelSession session, List<UUID> targetList) {
         double searchRadius = MyWolfs.getInstance().getConfig().getInt("settings.duel_wolf_search_radius", 30);
         double radiusSquared = searchRadius * searchRadius;
 
-        // Iterate through all nearby entities
-        for (org.bukkit.entity.Entity entity : player.getNearbyEntities(searchRadius, searchRadius, searchRadius)) {
-            // Check if the entity has the generic support owner key
-            String ownerUUID = entity.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
+        for (Fox fox : player.getWorld().getEntitiesByClass(Fox.class)) {
+            String ownerUUID = fox.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
+            if (player.getUniqueId().toString().equals(ownerUUID)) {
+                if (fox.getLocation().distanceSquared(player.getLocation()) <= radiusSquared) {
+                    targetList.add(fox.getUniqueId());
+                    session.savedHealth.put(fox.getUniqueId(), fox.getHealth());
+                }
+            }
+        }
+    }
 
-            if (ownerUUID != null && ownerUUID.equals(player.getUniqueId().toString())) {
-                // It's a support pet owned by the player and within the radius (getNearbyEntities already filters the radius)
-                targetList.add(entity.getUniqueId());
-                if (entity instanceof org.bukkit.entity.LivingEntity living) {
-                    session.savedHealth.put(entity.getUniqueId(), living.getHealth());
+    private static void selectParrots(Player player, DuelSession session, List<UUID> targetList) {
+        double searchRadius = MyWolfs.getInstance().getConfig().getInt("settings.duel_wolf_search_radius", 30);
+        double radiusSquared = searchRadius * searchRadius;
+
+        for (org.bukkit.entity.Parrot parrot : player.getWorld().getEntitiesByClass(org.bukkit.entity.Parrot.class)) {
+            String ownerUUID = parrot.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
+            if (player.getUniqueId().toString().equals(ownerUUID)) {
+                if (parrot.getLocation().distanceSquared(player.getLocation()) <= radiusSquared) {
+                    targetList.add(parrot.getUniqueId());
+                    session.savedHealth.put(parrot.getUniqueId(), parrot.getHealth());
                 }
             }
         }
@@ -466,9 +461,6 @@ public class DuelManager {
                 targetList.add(wolf.getUniqueId());
             } else {
                 session.ghostPets.add(wolf.getUniqueId());
-                // Wait, in the preparation phase, we don't send to limbo yet.
-                // We only send to limbo if the duel actually starts.
-                // Let's just mark them as ghosts, and we will send them to limbo in startCombat.
             }
         }
     }
@@ -549,9 +541,10 @@ public class DuelManager {
 
                 restorePets(session.player1Wolves, session);
                 restorePets(session.player2Wolves, session);
-                restorePets(session.ghostPets, session);
-                restorePets(session.player1Supports, session);
-                restorePets(session.player2Supports, session);
+                restorePets(session.player1Foxes, session);
+                restorePets(session.player2Foxes, session);
+                restorePets(session.player1Parrots, session);
+                restorePets(session.player2Parrots, session);
                 restorePets(session.ghostPets, session);
 
                 new BukkitRunnable() {
@@ -589,7 +582,6 @@ public class DuelManager {
                     wolf.setTarget(null);
                     wolf.teleport(owner.getLocation());
                 } else {
-                    // Generic handling for all other supports (Fox, Parrot, etc.)
                     String ownerUUID = pet.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
                     if (ownerUUID != null) {
                         Player owner = Bukkit.getPlayer(UUID.fromString(ownerUUID));
@@ -617,8 +609,10 @@ public class DuelManager {
         allPets.addAll(session.player1Wolves);
         allPets.addAll(session.player2Wolves);
         allPets.addAll(session.ghostPets);
-        allPets.addAll(session.player1Supports);
-        allPets.addAll(session.player2Supports);
+        allPets.addAll(session.player1Foxes);
+        allPets.addAll(session.player2Foxes);
+        allPets.addAll(session.player1Parrots);
+        allPets.addAll(session.player2Parrots);
 
         for (UUID uuid : allPets) {
             org.bukkit.entity.Entity entity = Bukkit.getEntity(uuid);
@@ -660,9 +654,12 @@ public class DuelManager {
         t2.color(NamedTextColor.BLUE);
 
         assignGlow(t1, session.player1Wolves);
-        assignGlow(t1, session.player1Supports);
+        assignGlow(t1, session.player1Foxes);
+        assignGlow(t1, session.player1Parrots);
+
         assignGlow(t2, session.player2Wolves);
-        assignGlow(t2, session.player2Supports);
+        assignGlow(t2, session.player2Foxes);
+        assignGlow(t2, session.player2Parrots);
     }
 
     private static void assignGlow(org.bukkit.scoreboard.Team team, List<UUID> entities) {
@@ -687,9 +684,10 @@ public class DuelManager {
         all.addAll(session.player1Wolves);
         all.addAll(session.player2Wolves);
         all.addAll(session.ghostPets);
-        all.addAll(session.player1Supports);
-        all.addAll(session.player2Supports);
-        all.addAll(session.ghostPets);
+        all.addAll(session.player1Foxes);
+        all.addAll(session.player2Foxes);
+        all.addAll(session.player1Parrots);
+        all.addAll(session.player2Parrots);
 
         for (UUID uuid : all) {
             if (Bukkit.getEntity(uuid) instanceof LivingEntity living) {
@@ -713,7 +711,7 @@ public class DuelManager {
             if (type.equals("duel_preview")) {
                 newTitle = MyWolfs.getInstance().getConfigComponent("gui_duel_timeout_title",
                         "%opponent%", opponentName, "%time%", String.valueOf(session.timeoutSeconds));
-            } else if (type.equals("duel_wolf_list") || type.equals("duel_fox_list")) {
+            } else if (type.startsWith("duel_") && type.endsWith("_list")) {
                 newTitle = MyWolfs.getInstance().getConfigComponent("gui_duel_list_timeout_title",
                         "%opponent%", opponentName, "%time%", String.valueOf(session.timeoutSeconds));
             }

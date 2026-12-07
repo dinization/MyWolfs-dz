@@ -509,6 +509,9 @@ messages:
   duel_timeout_warning: "<red>You have 10 seconds to ready up before the duel starts automatically!"
   gui_duel_timeout_title: "<dark_red>Duel starting in %time%s..."
   gui_duel_list_timeout_title: "<dark_red>%opponent%'s Pets - Starts in %time%s"
+  gui_duel_my_wolves_lore: "<gray>Fighting: <white>%count%"
+  gui_duel_my_foxes_lore: "<gray>Fighting: <white>%count%"
+  gui_duel_my_parrots_lore: "<gray>Fighting: <white>%count%"
 
   # --- GUI Duel Pet Lists ---
   gui_duel_wolf_item_name: "<yellow>%name% <gray>(Lv.%level%)"
@@ -516,6 +519,15 @@ messages:
 
   gui_duel_fox_item_name: "<yellow>%name%"
   gui_duel_fox_item_lore: "<gray>Support Pet"
+
+  # --- GUI Duel ---
+  gui_duel_parrots_btn: "<yellow>Opponent's Parrots"
+  gui_duel_parrots_lore: "<gray>Fighting: <white>%count%"
+  gui_duel_my_parrots: "<yellow>Your Parrots: <white>%count%"
+  gui_duel_parrot_list_title: "<dark_gray>%opponent%'s Parrots (Page %page%)"
+  gui_duel_parrot_item_name: "<yellow>%name%"
+  gui_duel_parrot_item_lore: "<gray>Support Pet"
+
 
 # Do not change this manually
 config_version: '${version}'

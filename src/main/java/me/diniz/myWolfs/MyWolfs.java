@@ -37,6 +37,7 @@ public final class MyWolfs extends JavaPlugin {
     public static NamespacedKey KEY_PARROT_MARKING;
     public static NamespacedKey KEY_SUPPORT_OWNER;
     public static NamespacedKey KEY_SUPPORT_NAME;
+    public static NamespacedKey KEY_GUI_TYPE;
 
 
     private static MyWolfs instance;
@@ -70,6 +71,8 @@ public final class MyWolfs extends JavaPlugin {
         KEY_PARROT_MARKING = new NamespacedKey(this, "parrot_marking");
         KEY_SUPPORT_OWNER = new NamespacedKey(this, "support_owner");
         KEY_SUPPORT_NAME = new NamespacedKey(this, "support_name");
+        KEY_GUI_TYPE = new NamespacedKey(this, "gui_type");
+
 
         // 2. Setup Database Connection
         DatabaseManager.setup();
