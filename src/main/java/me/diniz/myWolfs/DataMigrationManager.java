@@ -17,8 +17,6 @@ public class DataMigrationManager implements Listener {
         // 2. Migrate Wolves DB (Only updates version number for now)
         migrateDatabase(plugin, "wolves.yml", currentVersion);
 
-        // 3. Migrate Foxes DB (Only updates version number for now)
-        migrateDatabase(plugin, "foxes.yml", currentVersion);
     }
 
 

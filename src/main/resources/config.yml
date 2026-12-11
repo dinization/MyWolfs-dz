@@ -97,27 +97,21 @@ settings:
   parrot_call_cooldown_seconds: 20
 
   # Duel Settings
-  duels_enabled: true  # Set to false to completely disable the duel system on the server.
+  duels_enabled: true
   max_duel_wolves: 3
   duel_max_duration_minutes: 5
   duel_challenge_timeout_seconds: 45
   duel_max_distance_blocks: 100
   duel_min_distance_blocks: 30
   duel_preparation_seconds: 5
-  duel_wolf_search_radius: 30 # When a duel is about to start, only wolves within this radius are eligible to participate
+  duel_wolf_search_radius: 30
 
 # --- RPG STATS SYSTEM ---
 rpg_stats_system:
-  # Margin of individual variation (RNG) for health and damage.
-  # 0.20 means the vanilla base can roll between -20% and +20%.
   global_variance: 0.20
-  # Margin for Speed (smaller because speed is very sensitive).
-  speed_variance: 0.05
-
-  # Absolute variation for Armor RNG.
+  spd_variance: 0.05
   armor_variance: 1.0
 
-  # Base fixed values and level growth multipliers per wolf variant.
   variants:
     pale:
       health_flat: 0.0
@@ -212,9 +206,41 @@ messages:
   world_not_loaded: "<red>The world where the pet is located is not loaded!"
   loading_wolf: "<gray>Loading your wolf from the world..."
   loading_fox: "<gray>Loading your fox from the world..."
+  loading_parrot: "<gray>Loading your parrot from the world..."
   call_not_found: "<red>Could not find your wolf. It might have died or despawned."
 
-  # --- Wolves: Taming & Leveling ---
+  # --- Usage Messages ---
+  usage_call: "<red>Usage: /wolfs call <name>"
+  usage_admin: "<red>Usage: /wolfs <setlevel|forcerm|spawn> [args]"
+  usage_setlevel: "<red>Usage: /wolfs setlevel <name> <level>"
+  usage_mode: "<red>Usage: /wolfs mode <agg|normal>"
+  usage_rename: "<red>Usage: /wolfs rename <oldName> <newName>"
+  usage_foxrename: "<red>Usage: /wolfs foxrename <oldName> <newName>"
+  usage_foxcall: "<red>Usage: /wolfs foxcall <name>"
+  usage_parrotcall: "<red>Usage: /wolfs parrotcall <name>"
+  usage_parrotrename: "<red>Usage: /wolfs parrotrename <oldName> <newName>"
+  duel_usage: "<red>Usage: /wolfs duel <player> OR /wolfs duel <accept|decline|forfeit>"
+  level_not_number: "<red>Level must be a number."
+  unknown_admin_action: "<red>Unknown admin action."
+
+  # --- Admin Spawn Messages ---
+  admin_spawn_usage: "<red>Usage: /wolfs spawn <wolf|fox|parrot>"
+  admin_spawn_wolf_success: "<green>Successfully spawned a new RPG Wolf!"
+  admin_spawn_fox_success: "<green>Successfully spawned a new RPG Fox!"
+  admin_spawn_parrot_success: "<green>Successfully spawned a new RPG Parrot!"
+  admin_spawn_invalid_type: "<red>Invalid type! Use 'wolf', 'fox' or 'parrot'."
+  admin_removed: "<green>Admin: Successfully removed %name%."
+  level_set: "<green>Set %name%'s level to %level%!"
+
+  # --- UpdateCheck Messages ---
+  update_available: "<yellow>[MyWolfs] <white>A new version is available! <green>%new_version% <gray>(You are on %current_version%)"
+  update_download_link: "<click:open_url:'%url%'><blue><u>Click here to download the update</u></blue></click>"
+
+  # ==========================================
+  # WOLVES
+  # ==========================================
+
+  # --- Taming & Leveling ---
   wolf_tamed: "<gold>You tamed a new wolf! It is Level 1."
   level_up: "<green>Your wolf leveled up to Level %level%!"
   wolf_limit_reached: "<red>Your pack is full! This wolf was born as a Level 0. Check its Ranks with /wolfs stats to see if it's worth upgrading."
@@ -235,7 +261,7 @@ messages:
   variant_striped_tamed: "<white>Striped Wolf:</white> <gray>A focused hunter. It starts with <green>higher Damage</green> and grows it faster. Health, Speed, and Armor are completely standard."
   variant_snowy_tamed: "<white>Snowy Wolf:</white> <gray>A versatile tank. It starts with <green>higher Health, Damage, and Armor</green> and grows them faster. However, it is <red>drastically slower than other wolves</red> and its Speed barely grows."
 
-  # --- Wolves: Commands ---
+  # --- Commands ---
   wolf_renamed: "<green>Wolf renamed to %name%!"
   name_already_in_use: "<red>You already have a wolf named %name%!"
   wolf_not_found: "<red>Wolf not found by that name! <gray>(Make sure the wolf is in your current world)"
@@ -246,13 +272,13 @@ messages:
   wolf_removed: "<red>You have successfully removed %name%."
   wolf_unloaded_remove: "<red>You cannot remove a wolf that is unloaded! <gray>Use <yellow>/wolfs call %name%</yellow> first."
 
-  # --- Wolves: Calling ---
+  # --- Calling ---
   call_success: "<green>%name% has been teleported to you!"
   call_success_overlimit: "<green>%name% has been teleported to you! <gray>Remember: This wolf is Level 0. To upgrade it, give it: %item%."
   call_cooldown: "<red>You must wait %time% seconds before calling another wolf."
   call_already_near: "<red>%name% is already close to you!"
 
-  # --- Wolves: Mode ---
+  # --- Mode ---
   mode_normal: "<green>Your wolf is now in Normal mode."
   mode_aggressive: "<red>Your wolf is now in Aggressive mode! It will attack nearby monsters."
   mode_aggressive_area: "<green>%count% wolves are now in Aggressive mode!"
@@ -262,11 +288,14 @@ messages:
   already_normal: "<yellow>This wolf is already in Normal mode."
   invalid_mode: "<red>Invalid mode. Use 'agg' or 'normal'."
 
-  # --- Supports ---
+  # ==========================================
+  # SUPPORTS (Foxes & Parrots)
+  # ==========================================
+
+  # --- Generic Support ---
   support_died: "<red>Your %type% %name% has died and was lost."
   support_limit_reached: "<red>You have reached the maximum number of %type% (%max%)!"
   support_must_be_loaded: "<red>This pet must be loaded in the world to be renamed. Try calling it first."
-  parrot_on_shoulder_cannot_rename: "<red>You cannot rename a parrot while it is sitting on your shoulder. Make it fly off first (sneak or jump)."
 
   # --- Foxes ---
   fox_adoption_available: "<gold>A baby fox trusts you! <yellow>Right-click it with Raw Chicken to claim it."
@@ -294,13 +323,21 @@ messages:
   parrot_list_item: "<yellow>%name% <white>- %world%"
   parrot_renamed: "<green>Parrot renamed to %name%!"
   parrot_name_in_use: "<red>You already have a parrot named %name%!"
-  loading_parrot: "<gray>Loading your parrot from the world..."
+  parrot_tier_up: "<gold>[MyWolfs] <green>%name% has reached Tier %tier%!"
+  parrot_on_shoulder_cannot_rename: "<red>You cannot rename a parrot while it is sitting on your shoulder. Make it fly off first (sneak or jump)."
+  parrot_display_name: "%prefix%%name%"
+  prefix_tier_1: "<gray>[I] "
+  prefix_tier_2: "<green>[II] "
+  prefix_tier_3: "<blue>[III] "
+  prefix_tier_4: "<red>[IV] "
+  prefix_tier_5: "<gold>[V] "
 
-  # --- Scoreboard ---
+  # ==========================================
+  # SCOREBOARD & STATS
+  # ==========================================
   scoreboard_shown: "<green>Showing Top Wolves scoreboard for 20 seconds!"
   scoreboard_hidden: "<red>Scoreboard hidden."
 
-  # --- Stats Menu ---
   stats_header: "<gold>=== %name% (Lv.%level%) ==="
   stats_xp: "<yellow>XP: <white>%xp% / %xp_needed%"
   stats_kills: "<yellow>Kills: <white>%kills%"
@@ -312,12 +349,13 @@ messages:
   stats_numeric_armor: "<gray>Armor: <white>%armor%"
   stats_required_item: "<red>Required to upgrade: <white>%item%"
 
-  # --- List Command ---
   list_empty: "<red>You don't have any wolves."
   list_header: "<gold>=== Your Wolves (%count%) ==="
   list_item: "<yellow>%name% <gray>(Lv.%level%) <white>- %world%"
 
-  # --- Duel Messages ---
+  # ==========================================
+  # DUELS
+  # ==========================================
   duel_challenge_sent: "<green>You have challenged %target% to a duel!"
   duel_challenge_received: "<yellow>%challenger% has challenged you to a duel! <green>Type /wolfs duel accept</green> or <red>/wolfs duel decline</red>."
   duel_challenge_expired: "<red>Your duel challenge to %target% has expired."
@@ -343,76 +381,64 @@ messages:
   duel_not_in_duel: "<red>You are not currently in a duel."
   duel_wolf_defeated: "<red>%name% was defeated and removed from the duel!"
   duel_support_defeated: "<red>Your support pet was defeated and removed from the duel!"
+  duel_timeout_warning: "<red>You have 10 seconds to ready up before the duel starts automatically!"
 
-  # --- Usage Messages ---
-  usage_call: "<red>Usage: /wolfs call <name>"
-  usage_admin: "<red>Usage: /wolfs <setlevel|forcerm|spawn> [args]"
-  usage_setlevel: "<red>Usage: /wolfs setlevel <name> <level>"
-  usage_mode: "<red>Usage: /wolfs mode <agg|normal>"
-  usage_rename: "<red>Usage: /wolfs rename <oldName> <newName>"
-  usage_foxrename: "<red>Usage: /wolfs foxrename <oldName> <newName>"
-  usage_foxcall: "<red>Usage: /wolfs foxcall <name>"
-  usage_parrotcall: "<red>Usage: /wolfs parrotcall <name>"
-  usage_parrotrename: "<red>Usage: /wolfs parrotrename <oldName> <newName>"
-  duel_usage: "<red>Usage: /wolfs duel <player> OR /wolfs duel <accept|decline|forfeit>"
-  level_not_number: "<red>Level must be a number."
-  unknown_admin_action: "<red>Unknown admin action."
-
-  # --- Admin Spawn Messages ---
-  admin_spawn_usage: "<red>Usage: /wolfs spawn <wolf|fox>"
-  admin_spawn_wolf_success: "<green>Successfully spawned a new RPG Wolf!"
-  admin_spawn_fox_success: "<green>Successfully spawned a new RPG Fox!"
-  admin_spawn_invalid_type: "<red>Invalid type! Use 'wolf' or 'fox'."
-  admin_removed: "<green>Admin: Successfully removed %name%."
-  level_set: "<green>Set %name%'s level to %level%!"
-
-  # --- UpdateCheck Messages ---
-  update_available: "<yellow>[MyWolfs] <white>A new version is available! <green>%new_version% <gray>(You are on %current_version%)"
-  update_download_link: "<click:open_url:'%url%'><blue><u>Click here to download the update</u></blue></click>"
-
+  # ==========================================
+  # HELP MENU
+  # ==========================================
   # --- Help Menu (Page 1: The Basics) ---
-  help_header_1: "<gold>=== MyWolfs Guide (1/4) ==="
+  help_header_1: "<gold>=== MyWolfs Guide (1/5) ==="
   help_guide_1_title: "<yellow>🐺 The Wolves:"
   help_guide_1_text: "<gray>When you tame a wild wolf, it gets random <white>Ranks</white> (from S to E) for Health, Damage, Speed, and Armor. S is the best, E is the worst."
   help_guide_1_text2: "<gray>As your wolf kills mobs, it gains <white>XP</white> and levels up. Higher Ranks mean the stats will grow much faster!"
   help_page_next: "<gray>Type <yellow>/wolfs help 2</yellow> to continue reading."
 
-  # --- Help Menu (Page 2: Evolution & Foxes) ---
-  help_header_2: "<gold>=== MyWolfs Guide (2/4) ==="
-  help_guide_2_title: "<yellow>🦊 Foxes & Evolution:"
+  # --- Help Menu (Page 2: Evolution) ---
+  help_header_2: "<gold>=== MyWolfs Guide (2/5) ==="
+  help_guide_2_title: "<yellow>📈 Evolution & Limits:"
   help_guide_2_text: "<gray>There is a limit to how many RPG wolves you can have. If you tame more, they become <white>Level 0</white> and cannot level up."
   help_guide_2_text2: "<gray>However, you can check their Ranks! If they are good, use the item the wolf wants (shown in /wolfs stats) to promote it to Level 1. You must remove an old wolf first to make room."
-  help_guide_2_text3: "<gray>To get a <white>Fox</white>, breed two trusted foxes and feed the baby <white>Raw Chicken</white>. They provide a Regeneration aura to your wolves!"
-  help_page_next_2: "<gray>Type <yellow>/wolfs help 3</yellow> to see the commands."
+  help_page_next_2: "<gray>Type <yellow>/wolfs help 3</yellow> to learn about Support Pets."
 
-  # --- Help Menu (Page 3: Wolf & Fox Commands) ---
-  help_header_3: "<gold>=== MyWolfs Commands (3/4) ==="
+  # --- Help Menu (Page 3: Support Pets) ---
+  help_header_3: "<gold>=== MyWolfs Guide (3/5) ==="
+  help_guide_3_title: "<yellow>🦊 Foxes & 🦜 Parrots:"
+  help_guide_3_text: "<gray>Foxes are adopted by breeding trusted foxes and feeding the baby <white>Raw Chicken</white>. They provide a Regeneration aura to your wolves!"
+  help_guide_3_text2: "<gray>Parrots are tamed with seeds. When you activate their ability in the GUI, they will mark an enemy with <red>Flames</red>."
+  help_guide_3_text3: "<gray>Marked enemies take <white>extra damage</white> and grant <white>bonus XP</white>. Parrots gain <white>Tiers</white> as they assist in kills, increasing their power!"
+  help_page_next_3: "<gray>Type <yellow>/wolfs help 4</yellow> to see the commands."
+
+  # --- Help Menu (Page 4: Commands) ---
+  help_header_4: "<gold>=== MyWolfs Commands (4/5) ==="
   help_stats: "<yellow>/wolfs stats [name] <gray>- Shows stats and ranks."
   help_list: "<yellow>/wolfs list <gray>- Lists all your wolves."
   help_call: "<yellow>/wolfs call <name> <gray>- Teleports a wolf (%cooldown%s cd)."
-  help_mode: "<yellow>/wolfs mode <agg|normal> [name] <gray>- Changes combat behavior. (Applies to all nearby wolves if no name is given)."
+  help_mode: "<yellow>/wolfs mode <agg|normal> [name] <gray>- Changes combat behavior."
   help_remove: "<yellow>/wolfs remove [name] <gray>- Deletes a wolf."
   help_foxcall: "<yellow>/wolfs foxcall <name> <gray>- Teleports your fox."
   help_foxlist: "<yellow>/wolfs foxlist <gray>- Lists your adopted foxes."
+  help_parrotcall: "<yellow>/wolfs parrotcall <name> <gray>- Teleports your parrot."
+  help_parrotlist: "<yellow>/wolfs parrotlist <gray>- Lists your adopted parrots."
   help_scoreboard: "<yellow>/wolfs scoreboard <gray>- Shows the Top 3 Wolves."
-  help_page_next_3: "<gray>Type <yellow>/wolfs help 4</yellow> for duels & admin."
+  help_page_next_4: "<gray>Type <yellow>/wolfs help 5</yellow> for duels & admin."
 
-  # --- Help Menu (Page 4: Duels & Admin) ---
-  help_header_4: "<gold>=== MyWolfs Commands (4/4) ==="
+  # --- Help Menu (Page 5: Duels & Admin) ---
+  help_header_5: "<gold>=== MyWolfs Commands (5/5) ==="
   help_duel_title: "<yellow>⚔️ Duels:"
-  help_duel_text: "<gray>Challenge a player to a pet duel. If they accept, your pets will fight. If a player dies, the death is cancelled."
+  help_duel_text: "<gray>Challenge a player to a pet duel. If they accept, your pets will fight."
   help_duel_challenge: "<yellow>/wolfs duel <player> <gray>- Challenges someone."
   help_duel_accept: "<yellow>/wolfs duel accept <gray>- Accepts a challenge."
   help_duel_forfeit: "<yellow>/wolfs duel forfeit <gray>- Gives up the duel."
-
   help_admin_header: "<red>=== Admin Commands ==="
   help_admin_setlevel: "<red>/wolfs setlevel <name> <level>"
   help_admin_forcerm: "<red>/wolfs forcerm/frm <name>"
-  help_admin_spawn: "<red>/wolfs spawn <wolf|fox>"
-
+  help_admin_spawn: "<red>/wolfs spawn <wolf|fox|parrot>"
   help_footer: "<gray>Tip: If you omit a name, the plugin targets the pet you're aiming at."
+  # ==========================================
+  # GUI MESSAGES
+  # ==========================================
 
-  # --- GUI Messages ---
+  # --- Main Menu ---
   gui_main_title: "MyWolfs Menu"
   gui_wolves_btn: "<yellow>Your Wolves"
   gui_wolves_btn_lore: "<gray>Click to view your wolves."
@@ -422,14 +448,6 @@ messages:
   gui_foxes_btn_lore: "<gray>Click to view your foxes."
   gui_close_btn: "<red>Close"
   gui_close_btn_lore: "<gray>Close this menu."
-
-  gui_wolf_list_title: "Your Wolves - Page %page%"
-  gui_wolf_item_name: "<yellow>%name% <gray>(Lv.%level%)"
-  gui_wolf_item_lore: "<gray>Click to manage this wolf."
-  gui_parrot_list_title: "<dark_gray>Your Parrots - Page %page%"
-  gui_parrot_item_name: "<yellow>%name%"
-  gui_parrot_item_lore: "<gray>Click to manage this parrot."
-
   gui_prev_page: "<green>Previous Page"
   gui_prev_page_lore: "<gray>Go to page %page%"
   gui_next_page: "<green>Next Page"
@@ -437,8 +455,11 @@ messages:
   gui_back_btn: "<red>Back"
   gui_back_btn_lore: "<gray>Return to the previous menu."
 
+  # --- Wolf GUI ---
+  gui_wolf_list_title: "Your Wolves - Page %page%"
+  gui_wolf_item_name: "<yellow>%name% <gray>(Lv.%level%)"
+  gui_wolf_item_lore: "<gray>Click to manage this wolf."
   gui_wolf_manage_title: "Wolf Management"
-
   gui_wolf_info_name: "<yellow>%name% <gray>(Lv.%level%)"
   gui_wolf_info_lore_1: "<gray>Level: <white>%level%"
   gui_wolf_info_lore_2: "<gray>XP: <white>%xp%"
@@ -449,16 +470,12 @@ messages:
   gui_wolf_stats_lore_damage: "<gray>Damage: <dark_red>%dmg%"
   gui_wolf_stats_lore_speed: "<gray>Speed: <green>%spd%"
   gui_wolf_stats_lore_armor: "<gray>Armor: <white>%armor%"
-
   gui_wolf_mode_btn: "<yellow>Toggle Mode"
   gui_wolf_mode_lore: "<gray>Change combat behavior."
   gui_wolf_call_btn: "<yellow>Call Wolf"
   gui_wolf_call_lore: "<gray>Teleport to you."
-
-  # --- GUI Remove ---
   gui_wolf_remove_btn: "<red>Remove Wolf"
   gui_wolf_remove_lore: "<gray>Delete this wolf permanently."
-
   gui_confirm_title: "<dark_red>Confirm Removal"
   gui_confirm_warning: "<red>Are you sure you want to delete %name%?"
   gui_confirm_warning_lore: "<gray>This action cannot be undone."
@@ -467,33 +484,53 @@ messages:
   gui_confirm_no_btn: "<green>Cancel"
   gui_confirm_no_lore: "<gray>Go back to wolf management."
 
-  # --- GUI Fox List ---
+  # --- Support GUI ---
   gui_fox_list_title: "<dark_gray>Your Foxes - Page %page%"
   gui_fox_item_name: "<yellow>%name%"
   gui_fox_item_lore: "<gray>Click to manage this fox."
-
-  # --- GUI Support Actions ---
   gui_fox_manage_title: "<dark_gray>Fox Management"
   gui_fox_info_name: "<yellow>%name%"
   gui_fox_info_lore_1: "<gray>World: <white>%world%"
   gui_fox_call_btn: "<yellow>Call Fox"
   gui_fox_call_lore: "<gray>Teleport to you."
   fox_not_loaded_use_command: "<red>This fox is not loaded. Please use <yellow>/wolfs foxcall <name></yellow> instead."
+
+  gui_parrot_list_title: "<dark_gray>Your Parrots - Page %page%"
+  gui_parrot_item_name: "<yellow>%name%"
+  gui_parrot_item_lore: "<gray>Click to manage this parrot."
   gui_parrot_manage_title: "<dark_gray>Parrot Management"
   gui_parrot_info_name: "<yellow>%name%"
   gui_parrot_info_lore_1: "<gray>World: <white>%world%"
+  gui_parrot_info_lore_tier: "<gray>Tier: <gold>%tier%"
+  gui_parrot_info_lore_assists: "<gray>Assists: <white>%assists%"
   gui_parrot_call_btn: "<yellow>Call Parrot"
   gui_parrot_call_lore: "<gray>Teleport to you."
+  gui_parrot_marking_on: "<green>Marking: ON"
+  gui_parrot_marking_off: "<red>Marking: OFF"
+  gui_parrot_marking_lore: "<gray>Click to toggle the marking ability."
+  gui_parrot_stats_btn: "<yellow>Passive Ability Stats"
+  gui_parrot_stats_lore_damage: "<gray>Damage Bonus: <red>+%damage%%"
+  gui_parrot_stats_lore_radius: "<gray>Mark Radius: <white>%radius% blocks"
+  gui_parrot_stats_lore_duration: "<gray>Mark Duration: <white>%duration%s"
+  gui_parrot_stats_lore_xp: "<gray>Bonus XP: <green>1.5x"
+  gui_parrot_stats_lore_next_tier: "<gray>Next Tier: <white>%next_assists% more assists"
+  gui_parrot_stats_lore_max_tier: "<gold>Max Tier Reached!"
 
-  # --- GUI Duel ---
+  # --- Duel GUI ---
   gui_duel_preview_title: "<dark_gray>Duel Preview: vs %opponent%"
   gui_duel_summary_title: "<dark_gray>Duel Starting..."
   gui_duel_wolves_btn: "<yellow>Opponent's Wolves"
   gui_duel_wolves_lore: "<gray>Fighting: <white>%count%"
   gui_duel_foxes_btn: "<yellow>Opponent's Foxes"
   gui_duel_foxes_lore: "<gray>Fighting: <white>%count%"
+  gui_duel_parrots_btn: "<yellow>Opponent's Parrots"
+  gui_duel_parrots_lore: "<gray>Fighting: <white>%count%"
   gui_duel_my_wolves: "<yellow>Your Wolves: %count%"
   gui_duel_my_foxes: "<yellow>Your Foxes: %count%"
+  gui_duel_my_parrots: "<yellow>Your Parrots: <white>%count%"
+  gui_duel_my_wolves_lore: "<gray>Fighting: <white>%count%"
+  gui_duel_my_foxes_lore: "<gray>Fighting: <white>%count%"
+  gui_duel_my_parrots_lore: "<gray>Fighting: <white>%count%"
   gui_duel_status_ready: "<green>Status: Ready"
   gui_duel_status_waiting: "<yellow>Status: Waiting..."
   gui_duel_ready_btn: "<green>Ready"
@@ -504,30 +541,17 @@ messages:
   gui_duel_timer_lore: "<gray>Prepare yourself..."
   gui_duel_wolf_list_title: "<dark_gray>%opponent%'s Wolves (Page %page%)"
   gui_duel_fox_list_title: "<dark_gray>%opponent%'s Foxes (Page %page%)"
-  gui_duel_pet_lore: "<gray>ID: %name%"
-  gui_duel_back_btn: "<red>Back"
-  duel_timeout_warning: "<red>You have 10 seconds to ready up before the duel starts automatically!"
-  gui_duel_timeout_title: "<dark_red>Duel starting in %time%s..."
-  gui_duel_list_timeout_title: "<dark_red>%opponent%'s Pets - Starts in %time%s"
-  gui_duel_my_wolves_lore: "<gray>Fighting: <white>%count%"
-  gui_duel_my_foxes_lore: "<gray>Fighting: <white>%count%"
-  gui_duel_my_parrots_lore: "<gray>Fighting: <white>%count%"
-
-  # --- GUI Duel Pet Lists ---
+  gui_duel_parrot_list_title: "<dark_gray>%opponent%'s Parrots (Page %page%)"
   gui_duel_wolf_item_name: "<yellow>%name% <gray>(Lv.%level%)"
   gui_duel_wolf_item_lore: "<gray>Variant: <white>%variant%"
-
   gui_duel_fox_item_name: "<yellow>%name%"
   gui_duel_fox_item_lore: "<gray>Support Pet"
-
-  # --- GUI Duel ---
-  gui_duel_parrots_btn: "<yellow>Opponent's Parrots"
-  gui_duel_parrots_lore: "<gray>Fighting: <white>%count%"
-  gui_duel_my_parrots: "<yellow>Your Parrots: <white>%count%"
-  gui_duel_parrot_list_title: "<dark_gray>%opponent%'s Parrots (Page %page%)"
-  gui_duel_parrot_item_name: "<yellow>%name%"
+  gui_duel_parrot_item_name: "<yellow>%name% <gray>(Tier %tier%)"
   gui_duel_parrot_item_lore: "<gray>Support Pet"
-
+  gui_duel_pet_lore: "<gray>ID: %name%"
+  gui_duel_back_btn: "<red>Back"
+  gui_duel_timeout_title: "<dark_red>Duel starting in %time%s..."
+  gui_duel_list_timeout_title: "<dark_red>%opponent%'s Pets - Starts in %time%s"
 
 # Do not change this manually
 config_version: '${version}'

@@ -14,7 +14,9 @@ import org.bukkit.scheduler.BukkitRunnable;
 public class CompanionBuffManager {
 
     public static void startAllTasks(MyWolfs plugin) {
+
         startCompanionTask(plugin);
+        ParrotAbilityManager.startTask(plugin);
     }
 
     //region COMPANION TASK (Auras, Goals, Migrations)
@@ -105,6 +107,7 @@ public class CompanionBuffManager {
      * Lazy migration: Checks nearby foxes for old PDC keys and converts them to the new generic keys.
      * We do this here because it's a cheap check, and we avoid using the heavy EntitiesLoadEvent globally.
      */
+    @SuppressWarnings("deprecation")
     private static void migrateLegacyFoxes(Player player) {
         for (Entity entity : player.getNearbyEntities(32, 32, 32)) {
             if (entity instanceof Fox fox) {

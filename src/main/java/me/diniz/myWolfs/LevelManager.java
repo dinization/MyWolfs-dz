@@ -3,6 +3,7 @@ package me.diniz.myWolfs;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Parrot;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
@@ -47,10 +48,41 @@ public class LevelManager implements Listener {
         int currentLevel = pdc.getOrDefault(MyWolfs.KEY_LEVEL, PersistentDataType.INTEGER, 1);
         if (currentLevel <= 0) return;
 
+        // Check if the dead mob was marked by a parrot
+        String markedByParrotUUID = deadMob.getPersistentDataContainer().get(MyWolfs.KEY_MARKED_BY, PersistentDataType.STRING);
+        boolean isMarked = markedByParrotUUID != null;
+
         // --- XP based on mob type ---
         String mobType = deadMob.getType().name();
         int xpGained = MyWolfs.getInstance().getConfig().getInt("mob_xp." + mobType,
                 MyWolfs.getInstance().getConfig().getInt("mob_xp.DEFAULT", 10));
+
+        // Apply XP multiplier if the mob was marked
+        if (isMarked) {
+            // Get parrot tier to determine multiplier
+            double multiplier = 1.5;
+            Entity parrotEntity = Bukkit.getEntity(UUID.fromString(markedByParrotUUID));
+            if (parrotEntity instanceof Parrot parrot) {
+                int tier = parrot.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_PARROT_TIER, PersistentDataType.INTEGER, 1);
+                if (tier >= 5) {
+                    multiplier = 2.0;
+                }
+            }
+
+            xpGained = (int) (xpGained * multiplier);
+
+            // Grant an assist to the parrot and check for tier upgrade
+            if (parrotEntity instanceof Parrot parrot) {
+                int currentAssists = parrot.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_PARROT_ASSISTS, PersistentDataType.INTEGER, 0);
+                int newAssists = currentAssists + 1;
+                parrot.getPersistentDataContainer().set(MyWolfs.KEY_PARROT_ASSISTS, PersistentDataType.INTEGER, newAssists);
+
+                checkTierUpgrade(parrot, newAssists);
+            }
+
+            // Clear the mark from the dead mob
+            ParrotAbilityManager.clearMark(deadMob.getUniqueId());
+        }
 
         int newXp = currentXp + xpGained;
 
@@ -69,16 +101,41 @@ public class LevelManager implements Listener {
 
             MyWolfs.getInstance().sendConfigMessage(killer, "level_up", "%level%", String.valueOf(currentLevel));
 
-            String rankHealth = pdc.getOrDefault(MyWolfs.KEY_RANK_HEALTH, PersistentDataType.STRING, "?");
-            String rankDamage = pdc.getOrDefault(MyWolfs.KEY_RANK_DAMAGE, PersistentDataType.STRING, "?");
-            String rankSpeed = pdc.getOrDefault(MyWolfs.KEY_RANK_SPEED, PersistentDataType.STRING, "?");
-            String rankArmor = pdc.getOrDefault(MyWolfs.KEY_RANK_ARMOR, PersistentDataType.STRING, "?");
             String officialName = pdc.getOrDefault(MyWolfs.KEY_WOLF_NAME, PersistentDataType.STRING, "Wolf");
             killerWolf.customName(net.kyori.adventure.text.Component.text((officialName + " (Lv." + currentLevel + ")")));
         }
 
         pdc.set(MyWolfs.KEY_XP, PersistentDataType.INTEGER, newXp);
         WolfDataManager.updateWolf(killerWolf);
+    }
+
+    // Checks if the parrot has reached the assists required for the next tier
+    private void checkTierUpgrade(Parrot parrot, int assists) {
+        int currentTier = parrot.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_PARROT_TIER, PersistentDataType.INTEGER, 1);
+        if (currentTier >= 5) return; // Max tier reached
+
+        int nextTierRequirement = ParrotAbilityManager.TIER_REQUIREMENTS[currentTier];
+
+        if (assists >= nextTierRequirement) {
+            int newTier = currentTier + 1;
+            parrot.getPersistentDataContainer().set(MyWolfs.KEY_PARROT_TIER, PersistentDataType.INTEGER, newTier);
+
+            // [NEW] Update display name
+            String parrotName = parrot.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING, "Parrot");
+            parrot.customName(SupportUtils.getParrotDisplayName(parrotName, newTier));
+
+            // Notify the owner
+            String ownerUUID = parrot.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
+            if (ownerUUID != null) {
+                Player owner = Bukkit.getPlayer(UUID.fromString(ownerUUID));
+                if (owner != null) {
+                    MyWolfs.getInstance().sendConfigMessage(owner, "parrot_tier_up",
+                            "%name%", parrotName,
+                            "%tier%", String.valueOf(newTier));
+                }
+                SupportDataManager.saveSupport(parrot, UUID.fromString(ownerUUID), "PARROT");
+            }
+        }
     }
 
     @EventHandler

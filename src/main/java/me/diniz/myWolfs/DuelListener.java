@@ -166,14 +166,19 @@ public class DuelListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         if (!DuelManager.isInDuel(player)) return;
+        player.removePotionEffect(org.bukkit.potion.PotionEffectType.LEVITATION);
+        player.setInvulnerable(false);
 
         DuelManager.DuelSession session = DuelManager.getSession(player);
         if (session != null) {
-            // If the duel is still in the preparation phase (GUIs open), just cancel it
+
+            // If the duel is in preparation, cancel it (no pets in limbo yet)
             if (session.isPreparing) {
                 DuelManager.cancelPreparation(session, "duel_ended_disconnect");
             } else {
-                // If the combat has started, end the duel normally
+                // If combat is active, rescue the pets first, then end the duel
+                DuelManager.rescuePetsOnDisconnect(session, player);
+
                 Player opponent = Bukkit.getPlayer(session.player1.equals(player.getUniqueId()) ? session.player2 : session.player1);
                 DuelManager.endDuel(session, opponent, "duel_ended_disconnect");
             }

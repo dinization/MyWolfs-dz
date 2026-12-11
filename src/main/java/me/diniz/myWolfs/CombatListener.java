@@ -1,8 +1,10 @@
 package me.diniz.myWolfs;
 
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.persistence.PersistentDataType;
@@ -43,5 +45,22 @@ public class CombatListener implements Listener {
         if (player.equals(wolf.getOwner())) {
             event.setCancelled(true);
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onMarkedDamage(org.bukkit.event.entity.EntityDamageEvent event) {
+        Entity entity = event.getEntity();
+
+        // Check if the entity is marked by a parrot
+        String parrotUUIDStr = entity.getPersistentDataContainer().get(MyWolfs.KEY_MARKED_BY, PersistentDataType.STRING);
+        if (parrotUUIDStr == null) return;
+
+        // Get the damage bonus based on the parrot's tier
+        double bonus = ParrotAbilityManager.getDamageBonusForEntity(entity.getUniqueId());
+        if (bonus <= 0) return;
+
+        // Apply the bonus to the final damage
+        double originalDamage = event.getDamage();
+        event.setDamage(originalDamage * (1.0 + bonus));
     }
 }

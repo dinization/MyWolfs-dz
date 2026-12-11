@@ -403,6 +403,7 @@ public class DuelManager {
         entity.setGravity(false);
         if (entity instanceof Wolf wolf) wolf.setSitting(true);
         if (entity instanceof Fox fox) fox.setSitting(true);
+        if (entity instanceof org.bukkit.entity.Parrot parrot) parrot.setSitting(true);
 
         Location loc = new Location(entity.getWorld(), entity.getX(), 250, entity.getZ());
         entity.teleport(loc);
@@ -564,6 +565,7 @@ public class DuelManager {
     private static void restorePets(List<UUID> petList, DuelSession session) {
         for (UUID uuid : petList) {
             org.bukkit.entity.Entity entity = Bukkit.getEntity(uuid);
+
             if (entity instanceof LivingEntity pet && pet.isValid()) {
                 pet.getLocation().getChunk().removePluginChunkTicket(MyWolfs.getInstance());
                 resetPetState(pet);
@@ -572,21 +574,34 @@ public class DuelManager {
                     pet.setHealth(session.savedHealth.get(uuid));
                 }
 
-                if (pet instanceof Wolf wolf && wolf.getOwner() instanceof Player owner && owner.isOnline()) {
-                    Set<UUID> lockedPlayers = new HashSet<>();
-                    lockedPlayers.add(session.player1);
-                    lockedPlayers.add(session.player2);
-                    postDuelAggroLock.put(wolf.getUniqueId(), lockedPlayers);
+                if (pet instanceof Wolf wolf) {
+                    // Safely get the owner, even if offline
+                    Player owner = null;
+                    if (wolf.getOwner() instanceof Player) {
+                        owner = (Player) wolf.getOwner();
+                    } else if (wolf.getOwner() != null) {
+                        // Fallback if the owner is offline
+                        owner = Bukkit.getPlayer(wolf.getOwner().getUniqueId());
+                    }
 
-                    wolf.setAngry(false);
-                    wolf.setTarget(null);
-                    wolf.teleport(owner.getLocation());
-                } else {
+                    if (owner != null && owner.isOnline()) {
+                        Set<UUID> lockedPlayers = new HashSet<>();
+                        lockedPlayers.add(session.player1);
+                        lockedPlayers.add(session.player2);
+                        postDuelAggroLock.put(wolf.getUniqueId(), lockedPlayers);
+
+                        wolf.setAngry(false);
+                        wolf.setTarget(null);
+                        wolf.teleport(owner.getLocation());
+                    }
+                }else {
                     String ownerUUID = pet.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
                     if (ownerUUID != null) {
                         Player owner = Bukkit.getPlayer(UUID.fromString(ownerUUID));
                         if (owner != null && owner.isOnline()) {
                             pet.teleport(owner.getLocation());
+                        } else {
+                            // Owner is offline. Leave the pet where it is.
                         }
                     }
                 }
@@ -598,6 +613,7 @@ public class DuelManager {
         pet.setGravity(true);
         if (pet instanceof Wolf wolf) wolf.setSitting(false);
         if (pet instanceof Fox fox) fox.setSitting(false);
+        if (pet instanceof org.bukkit.entity.Parrot parrot) parrot.setSitting(false);
         if (pet instanceof org.bukkit.entity.Parrot parrot) parrot.setLeashHolder(null);
         pet.removePotionEffect(PotionEffectType.INVISIBILITY);
         if (pet instanceof Wolf wolf) WolfModeManager.setMode(wolf, WolfModeManager.Mode.NORMAL);
@@ -619,6 +635,71 @@ public class DuelManager {
             if (entity instanceof LivingEntity pet && pet.isValid()) {
                 if (pet instanceof org.bukkit.entity.Mob mob) mob.setTarget(null);
                 if (pet instanceof Wolf wolf) WolfModeManager.setMode(wolf, WolfModeManager.Mode.NORMAL);
+            }
+        }
+    }
+    //endregion
+
+    //region DISCONNECT RESCUE
+    /**
+     * Rescues the pets of a disconnecting player, teleporting them to their original duel location.
+     * This prevents them from falling out of the limbo when the chunk unloads.
+     */
+    public static void rescuePetsOnDisconnect(DuelSession session, Player disconnectingPlayer) {
+        if (!session.isActive) return;
+
+        boolean isP1 = session.player1.equals(disconnectingPlayer.getUniqueId());
+        Location originalLoc = isP1 ? session.player1Loc : session.player2Loc;
+
+        List<UUID> allPets = new ArrayList<>();
+        if (isP1) {
+            allPets.addAll(session.player1Wolves);
+            allPets.addAll(session.player1Foxes);
+            allPets.addAll(session.player1Parrots);
+        } else {
+            allPets.addAll(session.player2Wolves);
+            allPets.addAll(session.player2Foxes);
+            allPets.addAll(session.player2Parrots);
+        }
+
+        for (UUID uuid : allPets) {
+            org.bukkit.entity.Entity entity = Bukkit.getEntity(uuid);
+            if (entity instanceof LivingEntity pet && pet.isValid()) {
+                // Reset state (removes invisibility, gravity, limbo)
+                resetPetState(pet);
+
+                // Teleport to original duel location
+                pet.teleport(originalLoc);
+
+                // Restore health if saved
+                if (session.savedHealth.containsKey(uuid)) {
+                    pet.setHealth(session.savedHealth.get(uuid));
+                }
+            }
+        }
+
+        // Also rescue ghost pets (those already in limbo)
+        for (UUID uuid : session.ghostPets) {
+            // Check if the ghost pet belongs to the disconnecting player
+            org.bukkit.entity.Entity entity = Bukkit.getEntity(uuid);
+            if (entity instanceof LivingEntity pet && pet.isValid()) {
+                boolean belongsToDisconnecting = false;
+                if (pet instanceof Wolf wolf && wolf.getOwner() != null && wolf.getOwner().getUniqueId().equals(disconnectingPlayer.getUniqueId())) {
+                    belongsToDisconnecting = true;
+                } else if (pet.getPersistentDataContainer().has(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING)) {
+                    String ownerUUID = pet.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
+                    if (ownerUUID != null && ownerUUID.equals(disconnectingPlayer.getUniqueId().toString())) {
+                        belongsToDisconnecting = true;
+                    }
+                }
+
+                if (belongsToDisconnecting) {
+                    resetPetState(pet);
+                    pet.teleport(originalLoc);
+                    if (session.savedHealth.containsKey(uuid)) {
+                        pet.setHealth(session.savedHealth.get(uuid));
+                    }
+                }
             }
         }
     }

@@ -1,6 +1,7 @@
 package me.diniz.myWolfs;
 
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
@@ -175,6 +176,22 @@ public class GUIListener implements Listener {
             String type = pdc.get(MyWolfs.KEY_GUI_TYPE, PersistentDataType.STRING);
             if (uuid != null && type != null) {
                 GUIManager.openSupportActions(player, type, uuid);
+            }
+            return;
+        }
+
+        if (action.equals("toggle_marking")) {
+            String uuid = pdc.get(MyWolfs.KEY_GUI_PET_UUID, PersistentDataType.STRING);
+            if (uuid != null) {
+                Entity parrot = Bukkit.getEntity(UUID.fromString(uuid));
+                if (parrot != null) {
+                    int currentMarking = parrot.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_PARROT_MARKING, PersistentDataType.INTEGER, 0);
+                    int newMarking = currentMarking == 0 ? 1 : 0;
+                    parrot.getPersistentDataContainer().set(MyWolfs.KEY_PARROT_MARKING, PersistentDataType.INTEGER, newMarking);
+
+                    // Refresh GUI
+                    GUIManager.openSupportActions(player, "PARROT", uuid);
+                }
             }
             return;
         }

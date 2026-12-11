@@ -68,8 +68,7 @@ public class WolfsCommand implements CommandExecutor {
             if (args.length >= 2) {
                 try {
                     page = Integer.parseInt(args[1]);
-                } catch (NumberFormatException ignored) {
-                }
+                } catch (NumberFormatException ignored) {}
             }
 
             if (page == 1) {
@@ -83,25 +82,29 @@ public class WolfsCommand implements CommandExecutor {
                 MyWolfs.getInstance().sendConfigMessage(player, "help_guide_2_title");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_guide_2_text");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_guide_2_text2");
-                MyWolfs.getInstance().sendConfigMessage(player, "help_guide_2_text3");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_page_next_2");
             } else if (page == 3) {
                 MyWolfs.getInstance().sendConfigMessage(player, "help_header_3");
+                MyWolfs.getInstance().sendConfigMessage(player, "help_guide_3_title");
+                MyWolfs.getInstance().sendConfigMessage(player, "help_guide_3_text");
+                MyWolfs.getInstance().sendConfigMessage(player, "help_guide_3_text2");
+                MyWolfs.getInstance().sendConfigMessage(player, "help_guide_3_text3");
+                MyWolfs.getInstance().sendConfigMessage(player, "help_page_next_3");
+            } else if (page == 4) {
+                MyWolfs.getInstance().sendConfigMessage(player, "help_header_4");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_stats");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_list");
-
-                int cooldown = MyWolfs.getInstance().getConfig().getInt("settings.call_cooldown_seconds", 30);
-                MyWolfs.getInstance().sendConfigMessage(player, "help_call", "%cooldown%", String.valueOf(cooldown));
-
+                MyWolfs.getInstance().sendConfigMessage(player, "help_call");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_mode");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_remove");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_foxcall");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_foxlist");
+                MyWolfs.getInstance().sendConfigMessage(player, "help_parrotcall");
+                MyWolfs.getInstance().sendConfigMessage(player, "help_parrotlist");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_scoreboard");
-                MyWolfs.getInstance().sendConfigMessage(player, "help_footer");
-                MyWolfs.getInstance().sendConfigMessage(player, "help_page_next_3");
-            } else if (page == 4) {
-                MyWolfs.getInstance().sendConfigMessage(player, "help_header_4");
+                MyWolfs.getInstance().sendConfigMessage(player, "help_page_next_4");
+            } else if (page == 5) {
+                MyWolfs.getInstance().sendConfigMessage(player, "help_header_5");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_duel_title");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_duel_text");
                 MyWolfs.getInstance().sendConfigMessage(player, "help_duel_challenge");
@@ -114,12 +117,11 @@ public class WolfsCommand implements CommandExecutor {
                     MyWolfs.getInstance().sendConfigMessage(player, "help_admin_forcerm");
                     MyWolfs.getInstance().sendConfigMessage(player, "help_admin_spawn");
                 }
+                MyWolfs.getInstance().sendConfigMessage(player, "help_footer");
             } else {
-                player.sendMessage("§cInvalid page. Available pages: 1, 2, 3, 4.");
+                player.sendMessage("§cInvalid page. Available pages: 1, 2, 3, 4, 5.");
                 return true;
             }
-
-
             return true;
         }
         //endregion
@@ -357,6 +359,24 @@ public class WolfsCommand implements CommandExecutor {
                     org.bukkit.entity.Fox newFox = player.getWorld().spawn(player.getLocation(), org.bukkit.entity.Fox.class);
                     FoxListener.setupAdoptedFox(newFox, player);
                     MyWolfs.getInstance().sendConfigMessage(player, "admin_spawn_fox_success");
+
+                } else if (mobType.equals("parrot")) {
+                    org.bukkit.entity.Parrot newParrot = player.getWorld().spawn(player.getLocation(), org.bukkit.entity.Parrot.class);
+
+                    // Parrots need to be tamed via the vanilla API for the plugin to recognize them
+                    newParrot.setTamed(true);
+                    newParrot.setOwner(player);
+
+                    // Call the generic taming handler to register the parrot in the plugin
+                    SupportUtils.handleVanillaTaming(
+                            newParrot,
+                            "PARROT",
+                            MyWolfs.KEY_SUPPORT_OWNER,
+                            MyWolfs.KEY_SUPPORT_NAME,
+                            "settings.max_parrots",
+                            "parrot_claimed"
+                    );
+                    MyWolfs.getInstance().sendConfigMessage(player, "admin_spawn_parrot_success");
 
                 } else {
                     MyWolfs.getInstance().sendConfigMessage(player, "admin_spawn_invalid_type");
@@ -957,11 +977,21 @@ public class WolfsCommand implements CommandExecutor {
             return;
         }
 
-        // 4. Update the PDC
+        // 4. Update PDC
         targetEntity.getPersistentDataContainer().set(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING, newName);
 
-        // 5. Update the visual name
-        targetEntity.customName(net.kyori.adventure.text.Component.text(newName));
+        // 5. Update visual name (keeping the tier prefix for parrots)
+        if (type.equals("PARROT")) {
+            int tier = targetEntity.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_PARROT_TIER, PersistentDataType.INTEGER, 1);
+            targetEntity.customName(SupportUtils.getParrotDisplayName(newName, tier));
+        } else {
+            targetEntity.customName(net.kyori.adventure.text.Component.text(newName));
+        }
+
+        SupportDataManager.saveSupport(targetEntity, player.getUniqueId(), type);
+
+        MyWolfs.getInstance().sendConfigMessage(player, typeLower + "_renamed", "%name%", newName);
+
 
         // 6. Save to database (updates the `name` column in the `supports` table)
         SupportDataManager.saveSupport(targetEntity, player.getUniqueId(), type);

@@ -34,10 +34,13 @@ public final class MyWolfs extends JavaPlugin {
     public static NamespacedKey KEY_GUI_ACTION;
     public static NamespacedKey KEY_GUI_PET_UUID;
     public static NamespacedKey KEY_GUI_PAGE;
-    public static NamespacedKey KEY_PARROT_MARKING;
     public static NamespacedKey KEY_SUPPORT_OWNER;
     public static NamespacedKey KEY_SUPPORT_NAME;
     public static NamespacedKey KEY_GUI_TYPE;
+    public static NamespacedKey KEY_MARKED_BY;
+    public static NamespacedKey KEY_PARROT_MARKING;
+    public static NamespacedKey KEY_PARROT_TIER;
+    public static NamespacedKey KEY_PARROT_ASSISTS;
 
 
     private static MyWolfs instance;
@@ -68,10 +71,13 @@ public final class MyWolfs extends JavaPlugin {
         KEY_GUI_ACTION = new NamespacedKey(this, "gui_action");
         KEY_GUI_PET_UUID = new NamespacedKey(this, "gui_pet_uuid");
         KEY_GUI_PAGE = new NamespacedKey(this, "gui_page");
-        KEY_PARROT_MARKING = new NamespacedKey(this, "parrot_marking");
         KEY_SUPPORT_OWNER = new NamespacedKey(this, "support_owner");
         KEY_SUPPORT_NAME = new NamespacedKey(this, "support_name");
         KEY_GUI_TYPE = new NamespacedKey(this, "gui_type");
+        KEY_MARKED_BY = new NamespacedKey(this, "marked_by");
+        KEY_PARROT_MARKING = new NamespacedKey(this, "parrot_marking");
+        KEY_PARROT_TIER = new NamespacedKey(this, "parrot_tier");
+        KEY_PARROT_ASSISTS = new NamespacedKey(this, "parrot_assists");
 
 
         // 2. Setup Database Connection

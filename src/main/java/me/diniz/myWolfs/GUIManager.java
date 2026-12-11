@@ -3,6 +3,7 @@ package me.diniz.myWolfs;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -265,7 +266,7 @@ public class GUIManager {
     }
     //endregion
 
-    //region SUPPORT ACTIONS (Generic)
+    //region SUPPORT ACTIONS
     public static void openSupportActions(Player player, String type, String uuid) {
         String typeLower = type.toLowerCase();
         Component title = MyWolfs.getInstance().getConfigComponent("gui_" + typeLower + "_manage_title");
@@ -303,6 +304,66 @@ public class GUIManager {
         inv.setItem(11, infoBtn);
         inv.setItem(15, callBtn);
         inv.setItem(22, backBtn);
+
+        // [NEW] Parrot specific buttons
+        if (type.equals("PARROT")) {
+            Entity parrot = Bukkit.getEntity(UUID.fromString(uuid));
+            int isMarking = 0;
+            int tier = 1;
+            int assists = 0;
+
+            if (parrot != null) {
+                isMarking = parrot.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_PARROT_MARKING, PersistentDataType.INTEGER, 0);
+                tier = parrot.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_PARROT_TIER, PersistentDataType.INTEGER, 1);
+                assists = parrot.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_PARROT_ASSISTS, PersistentDataType.INTEGER, 0);
+            }
+
+            // Toggle Marking Button
+            ItemStack toggleBtn = createItem(Material.SPYGLASS,
+                    isMarking == 1 ? "gui_parrot_marking_on" : "gui_parrot_marking_off",
+                    "gui_parrot_marking_lore");
+            setGuiAction(toggleBtn, "toggle_marking");
+            setPetUUID(toggleBtn, uuid);
+            setGuiType(toggleBtn, type);
+            inv.setItem(13, toggleBtn);
+
+            // [NEW] Passive Stats Button
+            ItemStack statsBtn = new ItemStack(Material.ENCHANTED_BOOK);
+            ItemMeta statsMeta = statsBtn.getItemMeta();
+            statsMeta.displayName(MyWolfs.getInstance().getConfigComponent("gui_parrot_stats_btn"));
+
+            List<Component> statsLore = new ArrayList<>();
+
+            // Tier info
+            statsLore.add(MyWolfs.getInstance().getConfigComponent("gui_parrot_info_lore_tier", "%tier%", String.valueOf(tier)));
+            statsLore.add(MyWolfs.getInstance().getConfigComponent("gui_parrot_info_lore_assists", "%assists%", String.valueOf(assists)));
+            statsLore.add(Component.empty());
+
+            // Passive stats based on tier
+            double damageBonus = ParrotAbilityManager.TIER_DAMAGE_BONUSES[tier - 1] * 100;
+            int radius = ParrotAbilityManager.TIER_RADII[tier - 1];
+            int duration = ParrotAbilityManager.TIER_DURATIONS[tier - 1];
+
+            statsLore.add(MyWolfs.getInstance().getConfigComponent("gui_parrot_stats_lore_damage", "%damage%", String.format("%.0f", damageBonus)));
+            statsLore.add(MyWolfs.getInstance().getConfigComponent("gui_parrot_stats_lore_radius", "%radius%", String.valueOf(radius)));
+            statsLore.add(MyWolfs.getInstance().getConfigComponent("gui_parrot_stats_lore_duration", "%duration%", String.valueOf(duration)));
+            statsLore.add(MyWolfs.getInstance().getConfigComponent("gui_parrot_stats_lore_xp"));
+
+            // Next tier info
+            if (tier < 5) {
+                int nextReq = ParrotAbilityManager.TIER_REQUIREMENTS[tier];
+                int remaining = nextReq - assists;
+                statsLore.add(MyWolfs.getInstance().getConfigComponent("gui_parrot_stats_lore_next_tier", "%next_assists%", String.valueOf(remaining)));
+            } else {
+                statsLore.add(MyWolfs.getInstance().getConfigComponent("gui_parrot_stats_lore_max_tier"));
+            }
+
+            statsMeta.lore(statsLore);
+            statsBtn.setItemMeta(statsMeta);
+
+            setGuiAction(statsBtn, "no_action");
+            inv.setItem(16, statsBtn);
+        }
 
         player.openInventory(inv);
     }
@@ -481,14 +542,24 @@ public class GUIManager {
                 if (data != null) {
                     String name = (String) data.get("name");
                     int level = (int) data.get("level");
-                    petItem = createItem(Material.WOLF_SPAWN_EGG, "gui_duel_wolf_item_name", "gui_duel_wolf_item_lore", "%name%", name, "%level%", String.valueOf(level));
+                    petItem = createItem(Material.WOLF_SPAWN_EGG, "gui_duel_wolf_item_name", "gui_duel_wolf_item_lore",
+                            "%name%", name, "%level%", String.valueOf(level));
                 }
             } else {
-                Map<String, Object> data = SupportDataManager.getSupportDataFromDB(petUUID.toString());
-                if (data != null) {
-                    String name = (String) data.get("name");
+                // Read from PDC directly since the pet is loaded
+                Entity petEntity = Bukkit.getEntity(petUUID);
+                if (petEntity != null) {
+                    String name = petEntity.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_SUPPORT_NAME, PersistentDataType.STRING, "Pet");
                     Material icon = type.equals("FOX") ? Material.FOX_SPAWN_EGG : Material.PARROT_SPAWN_EGG;
-                    petItem = createItem(icon, "gui_duel_" + type.toLowerCase() + "_item_name", "gui_duel_" + type.toLowerCase() + "_item_lore", "%name%", name);
+
+                    if (type.equals("PARROT")) {
+                        int tier = petEntity.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_PARROT_TIER, PersistentDataType.INTEGER, 1);
+                        petItem = createItem(icon, "gui_duel_parrot_item_name", "gui_duel_parrot_item_lore",
+                                "%name%", name, "%tier%", String.valueOf(tier));
+                    } else {
+                        petItem = createItem(icon, "gui_duel_fox_item_name", "gui_duel_fox_item_lore",
+                                "%name%", name);
+                    }
                 }
             }
 
