@@ -187,6 +187,19 @@ public class GUIListener implements Listener {
                 if (parrot != null) {
                     int currentMarking = parrot.getPersistentDataContainer().getOrDefault(MyWolfs.KEY_PARROT_MARKING, PersistentDataType.INTEGER, 0);
                     int newMarking = currentMarking == 0 ? 1 : 0;
+
+                    // If turning ON, disable marking for all other parrots of this player
+                    if (newMarking == 1) {
+                        for (Entity entity : player.getWorld().getEntitiesByClass(org.bukkit.entity.Parrot.class)) {
+                            if (entity.getUniqueId().equals(parrot.getUniqueId())) continue;
+
+                            String ownerUUID = entity.getPersistentDataContainer().get(MyWolfs.KEY_SUPPORT_OWNER, PersistentDataType.STRING);
+                            if (player.getUniqueId().toString().equals(ownerUUID)) {
+                                entity.getPersistentDataContainer().set(MyWolfs.KEY_PARROT_MARKING, PersistentDataType.INTEGER, 0);
+                            }
+                        }
+                    }
+
                     parrot.getPersistentDataContainer().set(MyWolfs.KEY_PARROT_MARKING, PersistentDataType.INTEGER, newMarking);
 
                     // Refresh GUI
